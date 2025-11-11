@@ -81,15 +81,73 @@
 
 \include{./abstract}
 
-\section{Harmonized Cal/Val Procedures for Level-1 Products}
+
+\section{Introduction}
+This document builds on the gap analysis and recommendations made in TN1. It aims to define, in a harmonized and traceable manner, the Cal/Val procedures, quality metrics, and minimum documentation requirements needed for reliable Level-1 and Level-2 SAR product validation. This document also serves as a bridge toward the implementation of these procedures within CANVAS.
+
+
+\section{Conceptual Framework}
+\begin{itemize}
+\item Definition and scope of Cal/Val for EO missions.
+\item Role of international standards: QA4EO, GUM, CEOS FRM Framework.
+\item Sensor-agnostic but SAR-tailored approach.
+\end{itemize}
+
+
+\section{Harmonized Calibration and Validation Procedures}
+
 
 \subsection{Radiometric Calibration}
+\begin{itemize}
+\item \textbf{Purpose:} To compensate for instrument gain, propagation effects, and viewing geometry.
+\item \textbf{Procedures:}
+\begin{itemize}
+\item Point target analysis for Calibration Constant.
+\item Distributed targets for antenna pattern, scalloping, and stability.
+\end{itemize}
+\item \textbf{Metrics:} RCS deviation, stability over time, beam-to-beam offset.
+\end{itemize}
+
 
 \subsection{Geometric Calibration}
+\begin{itemize}
+\item \textbf{Purpose:} To ensure precise geolocation and coregistration.
+\item \textbf{Procedures:} GCP matching, orbit assessment, delay corrections.
+\item \textbf{Metrics:} Range/azimuth error, standard deviation, burst sync.
+\end{itemize}
+
 
 \subsection{Polarimetric Calibration}
+\begin{itemize}
+\item \textbf{Purpose:} To correct cross-talk and imbalance in polarimetric channels.
+\item \textbf{Procedures:} Trihedral corner reflector analysis, transponder response.
+\item \textbf{Metrics:} Channel imbalance, phase bias, cross-pol ratio.
+\end{itemize}
+
 
 \subsection{Interferometric Calibration}
+\begin{itemize}
+\item \textbf{Purpose:} To ensure coherence and phase consistency.
+\item \textbf{Procedures:} CR-based coherence analysis, atmospheric corrections.
+\item \textbf{Metrics:} Coherence, baseline error, deformation sensitivity.
+\end{itemize}
+
+
+\subsection{IRF and Image Quality Analysis}
+\begin{itemize}
+\item \textbf{Purpose:} To quantify image resolution and quality.
+\item \textbf{Procedures:} Point Target Response (PTR) analysis.
+\item \textbf{Metrics:} PSLR, ISLR, spatial resolution (range/azimuth).
+\end{itemize}
+
+
+\section{Gap Analysis and Inconsistencies}
+\begin{itemize}
+\item Missing uncertainty documentation across missions.
+\item Inconsistent procedures between CEOS DB, EDAP+, and Sentinel-1 MPC.
+\end{itemize}
+
+
 
 \section{Harmonized Cal/Val Procedures for Level-2 Products}
 
@@ -100,5 +158,16 @@
 \section{Metrics}
 
 \section{Glossary}
+
+\newpage
+% Main appendix heading (unnumbered)
+\section*{Appendix}
+\addcontentsline{toc}{section}{Appendix}
+
+% First appendix section (A. Signature)
+\section{Signature}
+
+\input{signature}
+
 
 \end{document}
