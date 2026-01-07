@@ -128,7 +128,7 @@ This document builds on the gap analysis and recommendations made in TN1. It aim
 \subsection{Doppler Calibration}
 
 \begin{itemize}
-\item \textbf{Purpose:} To remove biases caused by incorrect antenna pointing knowledge, e.g., caused by incorrect o&a data used in the DC prediction and variations in the antenna pattern along range
+\item \textbf{Purpose:} To remove biases caused by incorrect antenna pointing knowledge, e.g., caused by incorrect O\&A data used in the DC prediction and variations in the antenna pattern along range
 \item \textbf{Procedures:} Orbit and attitude assessment of the apriori Doppler Centroid Anomaly (DCA) over land, correct for geometric biases, estimate LUTs for electronic biases
 \item \textbf{Metrics:} Stability of LUTs, standard deviations over land with uniform backscatter (e.g., rainforest)
 \end{itemize}
@@ -161,9 +161,77 @@ This document builds on the gap analysis and recommendations made in TN1. It aim
 
 \subsection{Land Related Products}
 
-\subsection{Ocean Related Products}
+\subsubsection{Wet Snow Products}
+The Copernicus HR-WSI wet snow product hinges on a few parameters/thresholds that can determine the performance of the product, in addition to the quality of the auxilary products such as digital terrain models and land masks. The most crucial parameters are:
+\begin{enumerate}
+\item Selection of spatial product resolution- spatial averaging yields less speckle noise.
+\item masked themes- current algorithm applies a static terrain mask to remove terrain below e.g. 600 m.a.s.l. to remove ambiguous signals from e.g forests.
+\item The reference backscatter dataset (number of scenes averaged, strategy for mean value calculation)
+\item The wet snow detection threshold  (small increments in threshold value may affect the sensitivity significantly)
+\item Spatial filters for despeckle 
+\end{enumerate}
 
-\section{Metrics}
+Based on all these parameters, the service provider should in principle have done a systematic study to understand error propagation. In our view, this has not been carried out to our knowledge, but there are certain studies that could be mentioned. For example, Nagler2016 studied incidence angle effects balancing co- and cross-pol differences in the thresholding.
+
+\subsubsection{Soil moisture}
+We will here review the cal-val procedures for the Copernicus Soil surface wetness product. The structure of the retrieval method and many of the parameters involved are fairly similar to the wet snow retrieval. 
+
+\subsection{Ocean Related Products}
+\label{subsec: OP}
+
+\subsubsection{Wind}
+\label{subsubsec: wind}
+
+After radiometric calibration of pixel-based $\sigma_{0}$, two different (ocean) target calibration methods, i.e., the Numerical Weather Prediction Ocean Calibration (NOC) \cite{VerspeekTGRS2012} and the High-Order Calibration (HOC) \cite{LiAMT2023}, are applied to $\sigma_{0}$ values averaged on the output grid of wind retrievals, i.e., on a Wind Vector Cell (WVC). Both procedures are synthetically described in \cite{TN1CANVAS2026}. For further details, the reader can refer to the referenced papers. \\
+The aim of NOC and HOC is to estimate the calibration coefficients as a function of incidence angle. Hereafter, the implementation steps are described. In particular, for NOC:\\
+\begin{itemize}
+    \item WVC-mean $\sigma_{0}$ values ($\sigma_{0}^{W}$) are collocated with forecast winds from the European Centre for Medium-Range Weather Forecasts (ECMWF). A large amount of collocations (in the order of 10$^{7}$) is recommended to ensure that the wind direction distribution is as uniform as possible and that the wind speed range is properly sampled. In \cite{VerspeekTGRS2012}, the authors apply NOC to the Advanced Scatterometer (ASCAT)-A onboard the Metop satellite operated by the European Agency for the Exploitation of Meteorological Satellites (EUMETSAT). They use a couple of weeks of acquisitions to fulfill the distribution requirements. Considering that SAR acquisition phase is limited to 30-40\% of the orbit time, this period could be extended to one or two months; 
+    \item Collocations are binned with respect to (w.r.t.) incidence angle, wind direction and wind speed. Bin sizes of 1$^{o}$ for $\theta$, 1$^{o}$ for wind direction and 0.1 ms$^{-1}$ for wind speed are recommended;
+    \item ECMWF winds are interpolated bi-linearly in space and linearly in time at each WVC centroid;
+    \item Simulated $\sigma_{0}^{W}$ values are computed for each polarization channel using a Geophysical Model Function (GMF), as written in Equation \ref{eq: s0sim}
+    \begin{equation}
+        \sigma_{0}^{W,sim} = GMF(\vec{u}^{ECMWF}, \theta, f_{c}, pol)
+        \label{eq: s0sim}
+    \end{equation}
+    where $\vec{u}^{ECMWF}$ is the auxiliary ECMWF wind vector, and $\theta$, $f_{c}$, and $pol$ are, respectively, the SAR incidence angle, carrier frequency of the transmitted signal and polarization channel;
+    \item The final calibration coefficient profile is obtained by first weight-averaging the differences between measured and simulated $\sigma_{0}^{W}$ values in wind direction, and then in speed, as written in Equation \ref{eq: calcoeff}
+    \begin{equation}
+        \alpha(\theta) = \left < \left < \left < \sigma_{0}^{W,sim,ijk}(\theta)-\sigma_{0}^{W,m,ij}(\theta) \right >_{k} \right >_{j} \right >_{i}
+        \label{eq: calcoeff}
+    \end{equation}
+    where $\alpha$ stands for the calibration correction factor, $k$ is the index of occurrences in the $\left \{ i,j \right \}$ bin and $j$ and $i$ stand for wind direction and speed indices, respectively. Finally, the operator $<>$ stands for the average and all values are intended to be logarithmic (dB). 
+    \item The corrected $\sigma_{0}^{W}$ values are given by Equation \ref{eq: s0c}
+    \begin{equation}
+        \sigma_{0}^{W,c}(\theta) = \alpha(\theta)+\sigma_{0}^{W,m}(\theta)
+        \label{eq: s0c}
+    \end{equation}
+\end{itemize}
+
+HOC aims to remove residual, non-linear calibration issues \cite{LiAMT2023}. It is based on the Cumulative Distribution Function (CDF) matching technique. It can be applied to the same dataset used for NOC. The calibration steps are as follows:
+\begin{itemize}
+    \item Data are binned with $\theta$. The suggested bin size is 1$^{o}$, identical to NOC calibration;
+    \item $\sigma_{0}^{W,sim}(\theta)$ and $\sigma_{0}^{W,m}(\theta)$ are binned in logarithmic scale. The recommended bin size is 0.1 dB, in the range -50 dB to 0 dB;
+    \item CDFs of $\sigma_{0}^{W,sim}$ and $\sigma_{0}^{W,m}$ are built. $CDF(\sigma_{0}^{W,sim}(\theta))$ is considered as a reference;
+    \item Said $x$ and $\tilde{x}$ the uncalibrated and calibrated $\sigma_{0}^{W}$ values, respectively, the calibration factor to be applied to $x$ is given by Equation \ref{eq: HOC calfac}
+    \begin{equation}
+        \Delta = CDF_{sim}(x)-CDF_{m}(x)
+        \label{eq: HOC calfac}
+    \end{equation}
+    so that the final calibration value is given by \ref{eq: HOC cal}
+    \begin{equation}
+        \tilde{x} = x+\Delta
+        \label{eq: HOC cal}
+    \end{equation}
+\end{itemize}
+
+SAR-derived wind products are recommended to be validated against buoy wind measurements and scatterometer-derived winds. Both wind sources are assessed as class-B Fiducial Reference Measurements (FRM) in \cite{TN4CANVAS2026}. It is recommended that three independent wind data sources are considered for Triple Collocation (TC) analysis \cite{StoffelenJGRO1998}, namely \{SAR, scatterometer, NWP\}, \{buoy, SAR, scatterometer\} and \{buoy, SAR, NWP\}. The details on how to implement TC can be found in \cite{TN1CANVAS2026}. Note that collocations between SAR and scatterometers strictly depend on the Local Time Ascending Node (LTAN). For example, Sentinel-1, whose LTAN is around 6 PM, provides a huge amount of collocations with the sun-synchronous scatterometer platforms of the Chinese Haiyang 2 family (LTAN approximately the same), while only poleward collocations are available with the European ASCAT (LTAN 9:30 AM) and the Indian Oceansat (LTAN 00:00) scatterometer families. \\
+TC analysis needs a reliable estimate of the representativeness error $r^{2}$. We recommended the user to apply the spatial variance analysis \cite{VogelzangJGRO2015}. Spatial variance is more suitable than spectral analysis since SAR acquisitions are limited in length (images are typically of few hundred km).
+
+\subsubsection{Significant Wave Height}
+\label{subsubsec: SWH}
+
+SWH is a spectral-derived parameter; therefore, an absolute $\sigma_{0}$ calibration is not strictly necessary to retrieve this parameter. In light of that, no additional calibration procedure is recommended for it. \\
+Concerning the validation, similar recommendations to wind retrieval apply. In particular, it is recommended that SWH retrievals be validated against buoy measurements and altimeter-derived SWH. As shown in \cite{TN4CANVAS2026}, both sources are assessed as class-B FRMs. It is advised that several source triplets are considered, namely \{SAR, altimeter, model\}, \{buoy, SAR, altimeter\} and \{buoy, SAR, model\}. Users need accurate estimates of $r^{2}$ also in the case of SWH. $r^{2}$ can be assessed using the spatial variances methodology \cite{VogelzangJGRO2015,TN1CANVAS2026}.
 
 \section{Glossary}
 
@@ -172,10 +240,11 @@ This document builds on the gap analysis and recommendations made in TN1. It aim
 \section*{Appendix}
 \addcontentsline{toc}{section}{Appendix}
 
+\bibliographystyle{apalike}
+\bibliography{TN2references}
 % First appendix section (A. Signature)
 \section{Signature}
 
 \input{signature}
-
 
 \end{document}
