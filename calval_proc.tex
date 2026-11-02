@@ -1,23 +1,4 @@
-% main.tex - University of Warwick Reports / Dissertations / Projects and 
-% 
-% 
-% Author - Chris Quinn 28/06/2020
-% 
-%
-% A template for students and masters dissertations, flexible for your
-% needs.
-%
-% This is the main .tex which will tell the compiler to include everything, 
-% each chapter/section is then in folders for convenience, as you include more 
-% images it can get harder and harder to manage.
-%
-% First things first, declaration of the document class along with the packages % we need.
-%
-% P.S. Sorry about the back to the future references, I used them to show some 
-% example work possible
 
-% Original template by Chris Quinn, University of Warwich
-% Adapted to FOE ASU template by Mohamed A. Rashad
 
 
 \documentclass[pdftex,12pt,a4paper,oneside]{article}
@@ -49,6 +30,7 @@
 
 %KEEP THIS ONE LAST it's quite buggy, it allows you to click on links within the pdf and web links without changing the colour. The mouse cursor simply changes its icon to indicate to the user. Great tool - still awkward
 \usepackage[hidelinks]{hyperref}
+\usepackage{cleveref} % for clever references
 \usepackage[absolute,overlay]{textpos}
 %\usepackage{subfig}
 
@@ -60,13 +42,31 @@
 \fancyfoot[C]{\thepage}
 \renewcommand{\headrulewidth}{0.2pt}
 
+\usepackage[nopostdot,nonumberlist]{glossaries}
+\makeglossaries
+\input{glossary}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%% DOCUMENT STARTS %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\makeatletter
+% Definisci il comando non numerato. Il valore -1em mantiene il testo sulla stessa riga.
+\newcommand{\subsubparagraph}{%
+  \@startsection{subsubparagraph}{6}{0pt}%
+  {-3.25ex plus -1ex minus -.2ex}% Spazio sopra il titolo
+  {-1em}% Valore NEGATIVO = Il testo inizia sulla stessa riga, distanziato di 1em
+  {\normalfont\normalsize\bfseries}*% L'asterisco alla fine rimuove la numerazione
+}
+\makeatother
+
+
+\setcounter{secnumdepth}{5} % set the numeration until \subparagraph
+\setcounter{tocdepth}{5}    % Includes the numeration util \subparagraph in the TOC also
 
 
 
 %Lets begin the document, some chapters have examples in to give you an idea 
 \begin{document}
+
 
 \include{./calval_proc_frontpage}
 
@@ -87,74 +87,1578 @@ This document builds on the gap analysis and recommendations made in TN1. It aim
 
 
 \section{Conceptual Framework}
+% \begin{itemize}
+% \item Definition and scope of Cal/Val for EO missions.
+% \item Role of international standards: QA4EO, GUM, CEOS FRM Framework.
+% \item Sensor-agnostic but SAR-tailored approach.
+% \end{itemize}
+
+The conceptual framework adopted in this document is based on the view that
+SAR Cal/Val is a traceable measurement activity rather than only a collection
+of mission-specific performance checks. Calibration establishes or verifies the
+quantitative relationship between the SAR measurement system, the processor
+normalisation, and known reference quantities. Validation provides independent
+evidence that the delivered product satisfies its intended radiometric,
+geometric, polarimetric, interferometric, image-quality, or geophysical-use
+requirements. For Level-1 products, the primary object of assessment is the
+SAR product as delivered to users, including its annotations, calibration
+state, processing conventions, masks, and metadata. The procedures therefore
+focus on measurable product quantities and quality indicators that can be
+implemented consistently across missions.
+
+The framework follows the quality and metrological principles promoted by
+QA4EO, the Guide to the Expression of Uncertainty in Measurement (GUM), and
+the CEOS Fiducial Reference Measurement (FRM) concept. In practical terms, this
+means that each procedure shall identify the measurand or quality indicator,
+declare the input product state and processing assumptions, specify the
+reference data and their traceability, define the computational workflow, and
+report uncertainty or at least the dominant uncertainty contributors. The
+intention is not to impose a single mission processor design, but to make the
+comparison of results reproducible and interpretable when different sensors,
+beam modes, processing baselines, reference targets, distributed sites, or
+analysis tools are used.
+
+The harmonization approach is sensor-agnostic but SAR-tailored. It uses common
+procedure structures and reporting elements while retaining the SAR-specific
+features that determine product quality: coherent complex measurements,
+polarisation channels, Doppler and attitude effects, antenna-pattern
+normalisation, terrain and incidence-angle dependence, point-target
+impulse responses, and geocoding or ARD/NRB processing choices. This balance is
+important for CANVAS because the same tool framework must support products with
+different geometries and processing levels, including SLC, GRD, and geocoded
+ARD/NRB products, without hiding mission-specific assumptions that affect the
+interpretation of the metrics.
+
+Accordingly, the procedures in the following sections are structured around a
+common sequence: declaration of product state and applicability, selection and
+qualification of reference data, execution of a harmonized measurement
+workflow, computation of comparable metrics, and reporting of configuration,
+uncertainty, and traceability information. This structure provides the bridge
+between the review of existing practices in Technical Note 1, the uncertainty treatment in Technical Note 3,
+the FRM/reference-data assessment in Technical Note 4, and the later implementation of the
+procedures in the CANVAS Cal/Val tool.
+
+
+\section{Harmonized Cal/Val Procedures for L1 products}
+
+The procedures defined in this section are the harmonized CANVAS reference
+procedures for Level-1 SAR calibration and validation. They are derived from
+the review and inconsistency analysis presented in TN1, and therefore include
+explicit methodological choices intended to improve cross-mission consistency,
+traceability, and reproducibility. For each domain, the harmonized procedure
+defines not only the computational workflow, but also the mandatory
+declarations, conventions, and reporting elements required for consistent
+implementation within CANVAS.
+
+In response to the SOW requirement that the Level-1 procedures be applicable
+to both SLC and NRB products, CANVAS treats NRB as the representative
+Analysis Ready Data (ARD) case for Level-1 SAR. NRB products inherit the
+sensor calibration of the source acquisition but add processing choices that
+must themselves be validated: radiometric terrain correction, DEM selection,
+map projection, pixel spacing and grid origin, resampling kernel, masks,
+normalisation convention, and metadata lineage \cite{NRB_PFS}. The procedures
+below therefore state whether a metric is evaluated in sensor geometry
+(typically SLC), in detected image geometry (GRD), or in geocoded ARD/NRB
+geometry. Where a procedure is applied to NRB, the reported uncertainty shall
+include both the measurement uncertainty of the SAR observation and the
+additional uncertainty introduced by terrain correction, geocoding,
+resampling, and ancillary data.
+
+The terminology used in this section follows the glossary in this document,
+which consolidates definitions from QA4EO, GUM/VIM usage, CEOS SAR Cal/Val
+practice, and the harmonized CANVAS conventions defined here. When a term has
+mission-specific variants, the procedure below gives the CANVAS operational
+meaning and requires the mission-specific convention to be declared in the
+reported result.
+
+
+\subsection{Radiometric Calibration and Validation}
+\subsubsection{Radiometric Calibration}
+
+\subsubparagraph{Purpose}
+
+Estimate the residual absolute radiometric bias of the Level-1 product
+after processor-level normalization by comparison with reference targets
+of known radar cross section (RCS). 
+
+Radiometric calibration shall also document the error sources that can bias the
+measured target response. In addition to target RCS uncertainty and receiver
+noise, the uncertainty budget shall include atmospheric attenuation and path
+effects, ionospheric effects where relevant for the frequency band and
+polarization, attitude-knowledge errors that project into antenna-pattern
+normalisation, orbit/timing errors that affect the selected target chip, and
+background clutter around the target.
+
+\subsubparagraph{Inputs}
+
 \begin{itemize}
-\item Definition and scope of Cal/Val for EO missions.
-\item Role of international standards: QA4EO, GUM, CEOS FRM Framework.
-\item Sensor-agnostic but SAR-tailored approach.
+    \item SAR Level-1 product (SLC or GRD, or NRB/ARD where the procedure is applied after geocoding)
+    \item Radiometric state declaration:
+    \begin{itemize}
+        \item Backscatter convention ($\beta^0$, $\sigma^0$, or generic SLC)
+        \item Elevation antenna pattern compensation applied (yes/no)
+        \item Range spreading normalization applied (yes/no)
+        \item For NRB/ARD: terrain-flattening convention, DEM source and version, map projection, pixel spacing, resampling kernel, valid-data mask, and layover/shadow mask
+    \end{itemize}
+    \item Reference point targets (corner reflectors or transponders)
+    \item Target reference RCS ($\sigma_{\mathrm{ref}}$)
+\end{itemize}
+
+For NRB/ARD products, point-target absolute calibration shall not be
+interpreted only as an RCS chip measurement, because the target response has
+been projected, resampled, and possibly spread across the output grid. The
+recommended approach is to use the corresponding SLC or detected source
+product for the primary point-target calibration where available, and to use
+the NRB product to verify preservation of calibrated backscatter after terrain
+normalisation. The NRB check shall compare stable distributed areas or
+well-characterised calibration sites against the expected terrain-normalised
+backscatter, while documenting the DEM, local incidence-angle model, masks,
+and resampling effects that contribute to the uncertainty budget.
+
+\subsubparagraph{Procedure}
+
+For each reference target $i$:
+
+\begin{enumerate}
+
+\item Extract a chip centered on the target response (typically $128 \times 128$ or $64 \times 64$ pixels).  The default chip shall contain $128 \times 128 $ image samples centered on the detected target response.  % .
+
+\item Oversample the chip (e.g., factor 8 or 16) to improve peak localization. For SLC data, the default interpolation factors shall be 8 in both azimuth and range. Interpolation shall use frequency-domain zero-padding of the complex samples, with amplitude-preserving FFT normalisation and any mode-specific deramping required before interpolation. The interpolation implementation shall be checked on a synthetic point response. A factor of 16 shall be used for a convergence check.
+
+\item Convert complex samples to intensity:
+\[
+I(m,n) = |S(m,n)|^2
+\]
+
+\item Estimate background intensity $I_{\mathrm{bg}}$
+from clutter-only regions surrounding the target.
+The background estimate shall be computed from an annulus or set of guard windows outside the target main lobe and excluded sidelobe support. 
+
+The default background configuration shall comprise four 10×10-native-pixel windows, one at each chip corner. The windows shall lie outside a target-centred guard rectangle with full dimensions are the range and azimuth resolution widths. Windows intersecting invalid data, other target responses or known contaminated areas shall be excluded or relocated using a recorded background mask. The chip shall be enlarged if necessary; if adequate uncontaminated background cannot be obtained, the measurement shall be flagged as unsuitable.
+
+The background estimate shall be the arithmetic mean of all
+retained linear-power samples:
+\begin{equation}
+  \widehat{J}_{\mathrm{bg}}
+  =
+  \frac{
+    \displaystyle\sum_{k=1}^{4}\sum_{p\in B_k}J_p
+  }{
+    \displaystyle\sum_{k=1}^{4}|B_k|
+  },
+  \label{eq:pt_background_mean}
+\end{equation}
+where $B_k$ contains the valid samples in window $k$.
+Thus, windows with different valid-sample counts are weighted
+by those counts. Record each window's mean, variance, sample
+count and mask, and assess whether a common background level
+is representative.
+
+%  The chosen
+% window geometry, statistic (mean, median, or robust estimator), and masking of
+% other bright targets shall be reported. $I_{\mathrm{bg}}$ is the corresponding
+% background intensity in image power units and is subtracted from every pixel
+% used in the integrated target-power estimate.
+
+\item Subtract background:
+\[
+I_c(m,n) = I(m,n) - I_{\mathrm{bg}}
+\]
+% \item Define the main-lobe support $\Omega_{\mathrm{ML}}$
+% (using either resolution-cell masks or null-based boundaries).
+
+% $\Omega_{\mathrm{ML}}$ is the set of oversampled image pixels assigned to the
+% IRF main lobe for the target under analysis. The default CANVAS convention is
+% to define it by the first-null boundaries in range and azimuth after peak
+% localisation; if first nulls cannot be robustly identified, a declared
+% resolution-cell mask may be used instead.
+
+% \item Integrate main-lobe power:
+% \[
+% I_P = \sum_{\Omega_{\mathrm{ML}}} I_c(m,n)
+% \]
+
+
+\item Define the radiometric integration support
+$\Omega_{\mathrm{int}}$.
+
+For RCS estimation, the default integration support is a rectangle centred
+on the localised target peak, with full dimensions
+$2\delta_r\times2\delta_a$. Here, $\delta_r$ and $\delta_a$ are the full
+$-3$~dB widths of the background-corrected intensity cuts through the peak
+in range and azimuth, respectively. They represent resolution widths,
+not pixel spacings. Determine each width by interpolation between samples
+bracketing the half-power crossings; missing or ambiguous crossings shall
+be flagged rather than silently assigned a width.
+
+In physical range and azimuth coordinates, the support is
+\[
+\Omega_{\mathrm{int}}
+=
+\left\{
+(r,a):
+|r-r_0|\leq\delta_r,\;
+|a-a_0|\leq\delta_a
+\right\},
+\]
+where $(r_0,a_0)$ is the sub-pixel target-peak location. The integration mask
+contains the oversampled samples whose coordinates lie within this rectangle.
+
+\item Integrate the background-corrected power over the
+selected support:
+\[
+I_P
+=
+\sum_{(m,n)\in\Omega_{\mathrm{int}}} I_c(m,n).
+\]
+
+where $(r_m,a_n)$ are the physical coordinates of sample $(m,n)$.
+The excluded-energy correction shall correspond to this
+same integration support.
+
+\item \textbf{Pixel area, interpolation normalisation and excluded-energy correction.}
+
+For SLC integration in slant-plane geometry, define the native sample area
+using the native slant-range and azimuth sample spacings:
+\begin{equation}
+P_A=\Delta r\,\Delta a.
+\label{eq:pt_native_sample_area}
+\end{equation}
+Both spacings shall be expressed in metres. They are sample spacings, not
+the resolution widths $\delta_r$ and $\delta_a$. If the coordinates are
+provided as times, convert them to metric spacings using the declared
+product geometry before computing $P_A$.
+
+Define the interpolation factors and interpolated-grid sample area as
+\begin{equation}
+q_r=\frac{\Delta r}{\Delta r_{\mathrm{os}}},\qquad
+q_a=\frac{\Delta a}{\Delta a_{\mathrm{os}}},\qquad
+P_{A,\mathrm{os}}=\frac{P_A}{q_rq_a},
+\label{eq:pt_interpolated_sample_area}
+\end{equation}
+where $q_r,q_a\geq1$ and both are unity without interpolation. For
+$q_r=q_a=8$, the integration sample area is $P_A/64$. These factors describe
+analysis-grid interpolation only, not mission-specific DN scaling or
+multilooking. They replace the ambiguous detection sampling factor $S_F$
+in the previous formulation.
+
+The reference point-response energy fraction within the integration mask is
+\begin{equation}
+C_F=
+\frac{\displaystyle\sum_{(r_m,a_n)\in\Omega_{\mathrm{int}}}|h(m,n)|^2}
+     {\displaystyle\sum_{(r_m,a_n)\in\Omega_{\mathrm{ref}}}|h(m,n)|^2},
+\qquad 0<C_F\leq1,
+\label{eq:pt_energy_fraction}
+\end{equation}
+where $h$ is a reference point response matched to the processing bandwidth,
+weighting and interpolation, sampled on the same grid and aligned with the
+target peak. The reference support $\Omega_{\mathrm{ref}}$ shall contain
+$\Omega_{\mathrm{int}}$ and be sufficiently extensive for the total-energy
+sum to converge. Record the reference-response source, the convergence
+criterion, residual truncation uncertainty and uncertainty of $C_F$.
+Division by $C_F$ compensates for energy excluded from the integration
+region; $C_F=1$ shall not be assumed merely because no correction has been
+calculated.
+
+\item Convert the integrated, nominally calibrated power to measured RCS:
+\begin{equation}
+\sigma_{\mathrm{meas}}
+=\frac{I_P\,P_{A,\mathrm{os}}}{C_F}
+=\frac{I_P\,\Delta r\,\Delta a}{C_F\,q_rq_a}.
+\label{eq:pt_rcs_integrated}
+\end{equation}
+Here $I_P$ is the unnormalised discrete sum on the interpolated grid defined
+above. If the implementation has already multiplied the sum by the
+interpolated sample area, do not apply the area factor again. No further
+absolute calibration factor is applied to nominally calibrated $\beta^0$
+power. The residual factor $K_{\mathrm{abs}}$ estimated in the next step is
+a diagnostic of remaining bias.
+
+The expression assumes approximately constant sample area across the target
+chip. For varying sample areas, include the area weight for each sample
+inside the sum. Other radiometric conventions and GRD or NRB geometries
+require their corresponding area and calibration conversions; the
+slant-plane expression shall not be applied directly without those
+conversions. Verify the interpolation normalisation on a synthetic point
+response: the area-weighted, support-corrected RCS shall be invariant within
+a declared numerical tolerance when $q_r$ or $q_a$ changes.
+
+
+\item Compute residual calibration factor:
+\[
+K_{\mathrm{abs}} =
+\frac{\sigma_{\mathrm{meas}}}
+{\sigma_{\mathrm{ref}}}
+\]
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+    \item Per-target calibration factor $K_{\mathrm{abs}}^{(i)}$
+    \item Mean calibration factor
+        \[
+    \overline{K}_{\mathrm{abs}} =
+    \frac{1}{N} \sum_{i=1}^{N} K_{\mathrm{abs}}^{(i)}
+    \]
+    \item Standard deviation $\sigma_{K}$
 \end{itemize}
 
 
-\section{Harmonized Calibration and Validation Procedures}
+\subsubparagraph{Output}
 
-
-\subsection{Radiometric Calibration}
 \begin{itemize}
-\item \textbf{Purpose:} To compensate for instrument gain, propagation effects, and viewing geometry.
-\item \textbf{Procedures:}
-\begin{itemize}
-\item Point target analysis for Calibration Constant.
-\item Distributed targets for antenna pattern, scalloping, and stability.
-\end{itemize}
-\item \textbf{Metrics:} RCS deviation, stability over time, beam-to-beam offset.
+    \item Estimated residual radiometric bias
+    \item Calibration stability statistics
 \end{itemize}
 
+\subsubsection{Radiometric Validation}
 
-\subsection{Geometric Calibration}
+\subsubparagraph{Radiometric Validation Using point Targets}
+
+\subsubparagraph{Purpose}
+
+Verify that the calibrated Level-1 product meets radiometric performance
+requirements by comparing the measured RCS,
+computed using the declared product calibration information, with the known
+RCS of reference targets.
+
+\subsubparagraph{Inputs}
+
 \begin{itemize}
-\item \textbf{Purpose:} To ensure precise geolocation and coregistration.
-\item \textbf{Procedures:} GCP matching, orbit assessment, delay corrections.
-\item \textbf{Metrics:} Range/azimuth error, standard deviation, burst sync.
+    \item Calibrated SAR Level-1 product
+    \item Product calibration metadata (LUTs or nominal constants, product
+    scaling and declaration of corrections already applied)
+    \item Reference targets with known RCS $\sigma_{\mathrm{ref}}$
+\end{itemize}
+
+\subsubparagraph{Procedure}
+
+\begin{enumerate}
+
+\item Extract target responses and compute integrated power $I_P$
+(as described in the calibration procedure).
+
+\item Compute measured RCS using Equation~\ref{eq:pt_rcs_integrated}, with
+$P_A$, $q_r$, $q_a$ and $C_F$ defined in
+Equations~\ref{eq:pt_native_sample_area}--\ref{eq:pt_energy_fraction}.
+Do not divide by a further calibration constant if that constant is already
+included in the samples or the applied LUT. A residual calibration factor
+fitted using these validation targets shall not be applied to the same
+observations when assessing the delivered product.
+
+\item Compute the primary validation observable as the ratio of measured RCS
+to reference RCS, expressed in decibels:
+\begin{equation}
+e_i=10\log_{10}\left(
+\frac{\sigma_{\mathrm{meas},i}}{\sigma_{\mathrm{ref},i}}
+\right).
+\label{eq:rad_validation_db_residual}
+\end{equation}
+Positive residuals indicate overestimation and negative residuals indicate
+underestimation. Both RCS values shall be positive and valid; unsuitable
+measurements shall be flagged, with their exclusion and reason reported.
+
+
+\item Compute the mean bias and sample standard deviation of the individual
+dB residuals for each declared mission, mode, beam and polarisation:
+\begin{equation}
+b_{\mathrm{dB}}=\frac{1}{N}\sum_{i=1}^{N}e_i,
+\qquad
+s_{\mathrm{dB}}=
+\sqrt{\frac{1}{N-1}\sum_{i=1}^{N}(e_i-b_{\mathrm{dB}})^2}.
+\label{eq:rad_validation_db_statistics}
+\end{equation}
+Here $N$ is the number of valid target observations; the sample standard
+deviation requires $N\geq2$. Report the observation count and the number of
+independent targets and acquisitions.
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+The primary metrics are $b_{\mathrm{dB}}$ and $s_{\mathrm{dB}}$ from
+Equation~\ref{eq:rad_validation_db_statistics}, both in dB.
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Per-target dB residuals and validity flags
+    \item Mean radiometric bias and sample dispersion in dB, with sample counts
+    \item Uncertainty of the reported bias and the declared nominal calibration state
 \end{itemize}
 
 
-\subsection{Polarimetric Calibration}
+\subsubparagraph{Radiometric Validation Using Distributed Targets}
+
+\subsubparagraph{Purpose}
+
+Assess the scene-wide radiometric consistency of the Level-1 product using
+homogeneous distributed targets. This procedure is intended to validate
+relative radiometric normalization, residual Elevation Antenna Pattern (EAP)
+compensation errors, beam-to-beam consistency, residual azimuth scalloping,
+noise-equivalent sigma zero (NESZ), and Equivalent Number of Looks (ENL).
+
+\subsubparagraph{Inputs}
+
 \begin{itemize}
-\item \textbf{Purpose:} To correct cross-talk and imbalance in polarimetric channels.
-\item \textbf{Procedures:} Trihedral corner reflector analysis, transponder response.
-\item \textbf{Metrics:} Channel imbalance, phase bias, cross-pol ratio.
+    \item Radiometrically calibrated SAR Level-1 product
+    \item Distributed validation scene, depending on the metric:
+    \begin{itemize}
+        \item rain forest or other homogeneous distributed targets for
+        average elevation profiles, beam-to-beam consistency, and scalloping,
+        \item low-backscatter areas for NESZ estimation,
+        \item homogeneous multi-looked areas for ENL estimation
+    \end{itemize}
+    \item Product annotation data:
+    \begin{itemize}
+        \item input radiometric quantity ($\beta^0$, $\sigma^0$, or $\gamma^0$),
+        \item incidence angle or look angle information,
+        \item burst or beam information,
+        \item optional NESZ annotations
+    \end{itemize}
+    \item Configuration parameters:
+    \begin{itemize}
+        \item azimuth block size,
+        \item range pixel margin,
+        \item histogram binning parameters,
+        \item profile extraction parameters (filter size, outlier masking)
+    \end{itemize}
 \end{itemize}
+
+\subsubparagraph{Procedure}
+
+\begin{enumerate}
+
+\item \textbf{Block-wise scene partitioning}
+
+For TOPS/ScanSAR SLC products with preserved burst information, use one
+analysis block per burst within one subswath. Mask invalid samples and do
+not combine different bursts or subswaths in a block. Record any overlapping
+coverage so that repeated observations are not treated as independent.
+
+For stripmap products, the CANVAS default is $N_a=1024$ consecutive
+azimuth lines per non-overlapping block. Starting at the first image line,
+block $k$ contains zero-based lines $kN_a$ through $(k+1)N_a-1$.
+Exclude the final incomplete block and report its line count. The length
+remains configurable; record its value in lines, elapsed time and
+physical azimuth extent. For uniform spacing these are $N_a\Delta t_a$ and
+$N_a\Delta a$, where $\Delta t_a$ and $\Delta a$ are the azimuth time
+and metric sample intervals.
+
+ Justify changes using the spatial scale of the assessed variation and the effective number of
+independent samples, and report the valid sample counts after masking.
+For debursted or geocoded products, source-burst partitioning requires
+recoverable source-burst boundaries; otherwise use a declared spatial
+partition, recording the map-grid direction, block dimensions and spacing.
+
+\item \textbf{Block extraction}
+
+For each block, extract a 2D image subset centered at mid-swath in range,
+excluding a configurable range margin at near and far range.
+
+\item \textbf{Power conversion}
+
+Convert the extracted block to intensity:
+\[
+I(m,n) = |S(m,n)|^2
+\]
+
+\item \textbf{Radiometric quantity conversion}
+
+If required, convert the input quantity to the requested output radiometric
+quantity ($\beta^0$, $\sigma^0$, or $\gamma^0$) using incidence-angle-based
+radiometric correction.
+
+\item \textbf{Profile extraction}
+
+Depending on the validation objective, extract one of the following profiles:
+
+\begin{itemize}
+
+    \item \textbf{Average elevation profile}  
+    Compute the mean power profile along range:
+    \[
+    p_{\mathrm{rng}}(r) = \mathrm{mean}_{az}\{I(r,az)\}
+    \]
+    optionally after median filtering and outlier masking. Convert the
+    profile to dB.
+
+    \item \textbf{Scalloping profile}  
+    Compute the azimuth mean profile:
+    \[
+    p_{\mathrm{az}}(az) = \mathrm{mean}_{r}\{I(r,az)\}
+    \]
+    normalize it by its mean value, and convert it to dB. Residual
+    azimuth modulation around 0 dB indicates scalloping.
+
+    \item \textbf{NESZ profile}  
+    Apply 2D moving-average multi-looking to the block, compute the
+    intensity histogram independently for each range row, select the
+    modal bin center as the representative background level, smooth the
+    resulting profile, and convert it to dB.
+\end{itemize}
+
+\item \textbf{Axis generation}
+
+Associate each extracted profile with the appropriate independent variable:
+
+\begin{itemize}
+    \item look angle for range-direction analyses,
+    \item azimuth relative time for azimuth-direction analyses.
+\end{itemize}
+
+\item \textbf{Statistical aggregation}
+
+Stack the block-wise profiles and generate a 2D histogram of profile value
+versus look angle or azimuth time. Also compute an overall mean profile
+(or minimum profile, where appropriate) for visualization.
+
+\item \textbf{Metric-specific interpretation}
+
+\begin{itemize}
+    \item \textbf{Relative radiometric validation / EAP compensation:}
+    inspect the average elevation profile and its 2D histogram for residual
+    trends with look angle.
+    \item \textbf{Beam-to-beam consistency:}
+    compare average elevation profiles between adjacent bursts, beams, or
+    subswaths.
+    \item \textbf{Azimuth scalloping:}
+    inspect normalized azimuth profiles for periodic residual modulation.
+    \item \textbf{NESZ:}
+    compare the extracted low-backscatter profile with expected or annotated
+    noise-floor behaviour.
+    \item \textbf{ENL:}
+    in a homogeneous region, compute
+    \[
+    \mathrm{ENL} = \frac{E\{I\}^2}{\mathrm{var}\{I\}}
+    \]
+    using the selected multi-looked block.
+\end{itemize}
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+    \item Average elevation radiometric profiles
+    \item Beam-to-beam radiometric differences
+    \item Residual azimuth scalloping amplitude
+    \item NESZ profiles
+    \item Equivalent Number of Looks (ENL)
+    \item 2D histogram of radiometric profile versus look angle or azimuth time
+\end{itemize}
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Block-wise radiometric profiles
+    \item 2D histograms and overall mean/minimum profiles
+    \item Diagnostic assessment of EAP compensation, beam consistency,
+    scalloping, noise floor, and ENL
+\end{itemize}
+
+% \subsubsection{Radiometric Validation}
+
+% \subsubparagraph{Purpose}
+
+% Verify that the calibrated Level-1 product meets radiometric performance
+% requirements by assessing the consistency between measured and reference
+% RCS values across independent targets
+
+
+% \subsubparagraph{Inputs}
+
+% \begin{itemize}
+%     \item Calibrated SAR Level-1 product
+%     \item Independent reference targets
+%     \item (Optional) mission performance requirements or specifications
+% \end{itemize}
+
+% \subsubparagraph{Procedure}
+
+% Compute dispersion metrics across all analyzed targets:
+
+% \[
+% \sigma_K =
+% \sqrt{
+% \frac{1}{N}
+% \sum_{i=1}^{N}
+% \left(
+% K_{\mathrm{abs}}^{(i)} -
+% \overline{K}_{\mathrm{abs}}
+% \right)^2
+% }
+% \]
+
+% \subsubparagraph{Metrics}
+
+% \begin{itemize}
+%     \item Radiometric bias:
+%     \[
+%     \overline{K}_{\mathrm{abs}}
+%     \]
+%     \item Radiometric stability:
+%     \[
+%     \sigma_K
+%     \]
+% \end{itemize}
+
+% \subsubparagraph{Output}
+
+% \begin{itemize}
+%     \item Absolute radiometric bias estimate
+%     \item Radiometric variability across targets
+%     \item Compliance with mission radiometric performance requirements
+% \end{itemize}
+
+
+
+
+
+\subsection{Geometric Calibration and Validation}
+\label{subsec:geom_calval}
+
+Harmonized CANVAS convention. For geometric calibration and validation,
+CANVAS adopts a bistatic SAR geometry formalism as the generic reference
+model. The monostatic case shall be treated as a special case of this
+formulation. The selected geometric model, together with the reference
+surface or DEM used in the geocoding and inverse-geocoding steps, shall be
+explicitly declared in all reported results.
+
+\subsubsection{Geometric Calibration}
+
+\subsubparagraph{Purpose}
+
+Estimate systematic localization biases of the SAR Level-1 product by
+comparing predicted and measured positions of reference targets.
+The objective is to quantify residual geometric offsets arising from
+orbit errors, timing delays, Doppler centroid inaccuracies, or
+processing approximations.
+
+\subsubparagraph{Inputs}
+
+\begin{itemize}
+    \item SAR Level-1 product (SLC or GRD, or NRB/ARD))
+    \item Reference point targets (corner reflectors, transponders, or GCPs)
+    with surveyed geodetic coordinates
+    \item Orbit state vectors associated with the product
+    \item DEM or reference surface (e.g., WGS84 ellipsoid)
+    \item For NRB/ARD: product map projection, pixel spacing, grid origin, geocoding convention, DEM source and version, resampling kernel, and validity masks
+\end{itemize}
+
+For NRB/ARD products, geometric validation is performed in the map-projected
+product grid rather than directly in slant-range and azimuth. The procedure
+shall therefore compare the product grid coordinates of reference features or
+GCPs with their independently known map coordinates, after applying the same
+coordinate reference system and epoch definition. If an optical or SAR
+reference image is used instead of a point GCP, the matching method, feature
+definition, reference-image accuracy, temporal validity, radar visibility,
+layover/shadow screening, and feature-identification uncertainty shall be
+reported. The final geometric uncertainty shall separate reference-coordinate
+uncertainty, SAR measurement uncertainty, DEM/projection uncertainty,
+resampling uncertainty, and temporal surface-change uncertainty.
+
+\subsubparagraph{Procedure}
+
+For each reference target $i$:
+
+\begin{enumerate}
+
+\item Convert the surveyed geodetic coordinates of the reference target into
+predicted SAR timing coordinates using the harmonized CANVAS inverse
+geocoding model. This model shall be based on the bistatic geometry
+formalism adopted by CANVAS, with monostatic geometry treated as a special
+case where applicable.
+% \[
+% (t^{(i)}_{\mathrm{rng,pred}},\; t^{(i)}_{\mathrm{az,pred}})
+% \]
+
+\item Extract an image chip around the predicted location and determine
+the peak of the point-target response to obtain measured coordinates:
+\[
+(t^{(i)}_{\mathrm{rng,meas}},\; t^{(i)}_{\mathrm{az,meas}})
+\]
+
+\item Compute timing residuals :
+\[
+\epsilon^{(i)}_{\mathrm{rng}} =
+t^{(i)}_{\mathrm{rng,pred}} -
+t^{(i)}_{\mathrm{rng,meas}}
+\]
+
+\[
+\epsilon^{(i)}_{\mathrm{az}} =
+t^{(i)}_{\mathrm{az,pred}} -
+t^{(i)}_{\mathrm{az,meas}}
+\]
+
+\item Convert timing residuals into spatial offsets:
+\[
+\Delta x^{(i)} = \frac{c}{2} \epsilon^{(i)}_{\mathrm{rng}}
+\]
+
+\[
+\Delta y^{(i)} \approx v_g \epsilon^{(i)}_{\mathrm{az}}
+\]
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+Systematic geometric bias is estimated as:
+
+\[
+\overline{\Delta x} =
+\frac{1}{N} \sum_{i=1}^{N} \Delta x^{(i)},
+\qquad
+\overline{\Delta y} =
+\frac{1}{N} \sum_{i=1}^{N} \Delta y^{(i)}
+\]
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Range bias estimate $\overline{\Delta x}$
+    \item Azimuth bias estimate $\overline{\Delta y}$
+\end{itemize}
+
+Mandatory reporting elements:
+
+\begin{itemize}
+    \item geometric model used (bistatic reference model vs Monostatic),
+    \item reference surface or DEM,
+    \item orbit and timing data source,
+    \item azimuth and range residual definitions,
+\end{itemize}
+
+% \textit{Note: In CANVAS, geometric calibration does not modify the Level-1 product.
+% It estimates systematic localization bias for quality assessment.}
+
+
+
+\subsubsection{Geometric Validation}
+
+\subsubparagraph{Purpose}
+
+Quantify the localization accuracy of the SAR Level-1 product and assess
+its compliance with mission geometric performance requirements.
+
+\subsubparagraph{Inputs}
+
+\begin{itemize}
+    \item SAR Level-1 product
+    \item Reference point targets with known geodetic coordinates
+\end{itemize}
+
+\subsubparagraph{Procedure}
+
+\begin{enumerate}
+
+\item For each target, compute localization residuals:
+\[
+\Delta x^{(i)}, \quad \Delta y^{(i)}
+\]
+
+\item Compute mean bias:
+\[
+\overline{\Delta x}, \quad \overline{\Delta y}
+\]
+
+\item Compute dispersion (precision):
+\[
+\sigma_x =
+\sqrt{
+\frac{1}{N}
+\sum_{i=1}^{N}
+\left(\Delta x^{(i)} - \overline{\Delta x}\right)^2
+}
+\]
+
+\[
+\sigma_y =
+\sqrt{
+\frac{1}{N}
+\sum_{i=1}^{N}
+\left(\Delta y^{(i)} - \overline{\Delta y}\right)^2
+}
+\]
+
+\item Compute total localization error (RMSE):
+\[
+\mathrm{RMSE}_x =
+\sqrt{
+\frac{1}{N}
+\sum_{i=1}^{N}
+\left(\Delta x^{(i)}\right)^2
+},
+\qquad
+\mathrm{RMSE}_y =
+\sqrt{
+\frac{1}{N}
+\sum_{i=1}^{N}
+\left(\Delta y^{(i)}\right)^2
+}
+\]
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+    \item Range bias $\overline{\Delta x}$
+    \item Azimuth bias $\overline{\Delta y}$
+    \item Range precision $\sigma_x$
+    \item Azimuth precision $\sigma_y$
+    \item Range RMSE
+    \item Azimuth RMSE
+\end{itemize}
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Localization accuracy statistics
+    \item Separation of systematic bias and random error
+    \item Assessment of compliance with geometric performance requirements
+\end{itemize}
+
+\subsubsection{Pointing Calibration}
+
+\paragraph{Purpose}
+
+Estimate residual antenna pointing biases that affect Level-1 radiometric,
+geometric, and Doppler performance. Pointing calibration is treated as a
+geometric-radiometric consistency procedure because an elevation or azimuth
+pointing error can appear as an antenna-pattern radiometric trend, a Doppler
+centroid bias, or a systematic localization residual.
+
+TBD
+
+% \paragraph{Inputs}
+
+% \begin{itemize}
+%     \item SAR Level-1 product with orbit, attitude, timing, and Doppler annotations
+%     \item Antenna pattern or gain model used by the processor
+%     \item Reference point targets or homogeneous distributed scenes, depending on the pointing component being estimated
+%     \item DEM or reference surface used for look-angle and incidence-angle computation
+%     \item Mission attitude information, including quaternions or equivalent roll, pitch, and yaw representation
+% \end{itemize}
+
+% \paragraph{Procedure}
+
+% \begin{enumerate}
+%     \item Select the analysis samples. For radiometric/elevation pointing, use well-characterised point targets or stable distributed scenes spanning the relevant look-angle range. For azimuth pointing, use SLC image blocks with sufficient signal-to-clutter ratio and stable backscatter so that Doppler centroid estimates are meaningful.
+%     \item Compute the nominal look geometry for each target, image block, or distributed-scene sample from orbit, attitude, timing, antenna model, and DEM or reference-surface information. The computed geometry shall include slant range, azimuth time, incidence angle, elevation angle, squint angle, and the antenna-frame look vector used to evaluate the antenna pattern.
+%     \item Compute the signal-derived Doppler centroid $f_{\mathrm{dc,img}}$. The estimator shall be declared, for example an azimuth-spectrum centroid estimator, a phase-increment estimator between adjacent azimuth samples, or a block-wise estimator equivalent to that used in the mission processor. For each selected block, remove invalid pixels, apply the selected windowing and weighting, estimate the centroid in Hz, and record estimator variance, block size, range position, azimuth time, burst/subswath, and polarisation.
+%     \item Compute the geometrically predicted Doppler centroid $f_{\mathrm{dc,geom}}$. Using the orbit state vectors, attitude quaternions or roll/pitch/yaw angles, timing annotations, target or DEM position, and antenna/electronic pointing model, form the relative sensor-target position and velocity vectors and evaluate the expected Doppler frequency. For a monostatic case this is commonly expressed in range-rate form, e.g.
+%     \[
+%     f_{\mathrm{dc,geom}} = -\frac{2}{\lambda}\,\frac{\mathbf{v}_{\mathrm{rel}}\cdot\mathbf{r}_{\mathrm{rel}}}{\|\mathbf{r}_{\mathrm{rel}}\|} + f_{\mathrm{elec}},
+%     \]
+%     with the corresponding bistatic expression used when transmitter and receiver are separated. The prediction shall use the same sign convention and Doppler reference frame as the product annotation.
+%     \item Compare the geometrical prediction with the product Doppler annotation $f_{\mathrm{dc,ann}}$, where available, to identify processor-annotation differences:
+%     \[
+%     \Delta f_{\mathrm{ann}} = f_{\mathrm{dc,ann}} - f_{\mathrm{dc,geom}} .
+%     \]
+%     If the annotation already includes electronic steering, burst steering, or polynomial fitting conventions, these conventions shall be declared before interpreting the residual as physical pointing error.
+%     \item Form the image-versus-geometry Doppler residual used for pointing calibration:
+%     \[
+%     \Delta f_{\mathrm{dc}} = f_{\mathrm{dc,img}} - f_{\mathrm{dc,geom}} .
+%     \]
+%     Residuals shall be screened for terrain effects, low coherence or low SNR, ambiguity, radio-frequency interference, burst-edge effects, and anomalous attitude or orbit records.
+%     \item Estimate residual radiometric trends versus look angle after applying the declared antenna-pattern correction. For point targets, compare measured and reference RCS as a function of elevation angle. For distributed scenes, use homogeneous reference areas and separate radiometric trends from scene backscatter variability.
+%     \item Fit pointing-bias parameters, for example roll/elevation and yaw/azimuth components, that minimise the combined radiometric residuals and Doppler-centroid residuals. The fit shall state whether it uses only $\Delta f_{\mathrm{dc}}$, only radiometric antenna-pattern residuals, or a joint cost function, and shall report parameter covariance and sensitivity to orbit, attitude, DEM, and antenna-pattern uncertainties.
+%     \item Validate the fitted pointing correction on independent targets, beams, bursts, or acquisitions not used in the fit. The validation shall demonstrate reduction of Doppler-centroid residuals, radiometric trends, or localization residuals without introducing mode-, burst-, or polarisation-dependent biases.
+% \end{enumerate}
+
+% \paragraph{Metrics}
+
+% \begin{itemize}
+%     \item Estimated elevation and azimuth pointing bias
+%     \item Residual radiometric trend after pointing correction
+%     \item Residual Doppler centroid bias after pointing correction
+%     \item Stability of pointing estimates over time, beam, burst, and polarisation
+% \end{itemize}
+
+% \paragraph{Output}
+
+% \begin{itemize}
+%     \item Pointing-bias estimate with uncertainty and validity domain
+%     \item Diagnostic plots of radiometric and Doppler residuals before and after correction
+%     \item Declaration of whether the estimate is used for processor calibration, product validation, or monitoring only
+% \end{itemize}
+
+
+
+\subsection{Polarimetric Calibration and Validation}
+
+Harmonized CANVAS convention: rows of the scattering matrix denote receive
+polarisation and columns denote transmit polarisation, ordered H then V.
+Thus $S_{HV}$ denotes H reception with V transmission in this document;
+mission annotations using another ordering shall be mapped explicitly.
+The treatment of Faraday rotation and the sign convention for phase and
+amplitude imbalance shall always be declared.
+
+\subsubsection{Polarimetric Calibration}
+
+
+
+\subsubparagraph{Purpose}
+
+Estimate or characterize polarimetric distortion parameters,
+including channel imbalance, cross-talk, and Faraday rotation,
+in order to assess the consistency of the measured scattering matrix with the expected physical target response.
+
+\subsubparagraph{Inputs}
+
+\begin{itemize}
+    \item Polarimetric SAR Level-1 product (quad-pol SLC)
+    \item Radiometrically calibrated data
+    \item Optional external calibration data:
+    \begin{itemize}
+        \item Cross-talk LUTs (function of elevation angle)
+        \item Instrument calibration parameters
+    \end{itemize}
+    \item Reference targets (corner reflectors) and/or homogeneous distributed scenes
+    \item Optional DEM (for elevation angle estimation)
+\end{itemize}
+
+\subsubparagraph{Procedure}
+
+Polarimetric calibration is performed as a parameter estimation
+and characterization process:
+
+\begin{enumerate}
+
+\item \textbf{Cross-talk characterization (if available)}  
+
+Use cross-talk coefficients provided as LUTs:
+\[
+\gamma_{\mathrm{TX}}(\theta_e), \quad \gamma_{\mathrm{RX}}(\theta_e)
+\]
+to characterize the expected level of polarization leakage
+as a function of elevation angle.
+
+\item \textbf{Channel imbalance estimation}  
+
+Define the complex H-to-V gain ratios at antenna elevation angle $\theta_e$:
+\begin{equation}
+\rho_{\mathrm{TX}}(\theta_e)=
+\frac{G_{\mathrm{TX},H}}{G_{\mathrm{TX},V}},
+\qquad
+\rho_{\mathrm{RX}}(\theta_e)=
+\frac{G_{\mathrm{RX},H}}{G_{\mathrm{RX},V}}.
+\label{eq:pol_gain_ratios}
+\end{equation}
+For either ratio $\rho$, report amplitude imbalance and phase imbalance as
+\begin{equation}
+A_{\mathrm{imb}}=20\log_{10}|\rho|\quad[\mathrm{dB}],
+\qquad
+\phi_{\mathrm{imb}}=\arg(\rho).
+\label{eq:pol_gain_reporting}
+\end{equation}
+Use radians internally and report the phase in degrees on $(-180,180]$.
+
+For negligible Faraday rotation and negligible or previously corrected
+cross-talk, the following reference/distributed-target estimator is the
+CANVAS baseline. Let $M$ denote the samples after cross-talk correction,
+but before the unknown diagonal gain correction. Combine observations
+within a region where the gain ratios can be regarded as constant. An
+ideal trihedral provides
+\begin{equation}
+P=\frac{M_{HH}^{\mathrm{tri}}}{M_{VV}^{\mathrm{tri}}}
+=\rho_{\mathrm{RX}}\rho_{\mathrm{TX}}.
+\label{eq:pol_copol_gain_product}
+\end{equation}
+Use co-registered complex point-target responses, not ratios of magnitudes
+alone. For a non-ideal characterised reference, divide the observed ratio
+by its known true HH/VV complex ratio.
+
+A reciprocal distributed scene with $S_{HV}=S_{VH}$ provides the second
+constraint. Estimate it by noise-corrected complex regression:
+\begin{equation}
+Q=
+\frac{\langle M_{HV}M_{VH}^{*}\rangle-N_{HV,VH}}
+     {\langle|M_{VH}|^2\rangle-N_{VH}}
+\simeq\frac{\rho_{\mathrm{RX}}}{\rho_{\mathrm{TX}}},
+\qquad
+\widehat\rho_{\mathrm{RX}}=\sqrt{PQ},\quad
+\widehat\rho_{\mathrm{TX}}=\frac{P}{\widehat\rho_{\mathrm{RX}}}.
+\label{eq:pol_gain_estimator}
+\end{equation}
+Angle brackets denote averaging over the same valid distributed-scene
+samples; $N_{VH}$ is the noise power in VH and $N_{HV,VH}$ the cross-channel
+noise covariance in the same units. Zero noise terms require justification.
+Require a positive, adequately resolved denominator, sufficient effective
+looks, valid reciprocity and bounded residual cross-talk. Resolve the
+complex square-root sign using independent instrument phase information
+and continuity across elevation; otherwise report the phase ambiguity.
+A trihedral alone determines the product $P$, not separate TX and RX gains.
+Record the averaging support, masks, noise estimates, phase branch,
+reference uncertainty and estimator configuration.
+
+If Faraday rotation is not negligible, Equation~\ref{eq:pol_gain_estimator}
+shall not be used on the uncorrected samples. Use independently calibrated
+instrument gains, or a declared rotation-robust calibration method with
+its reference data, assumptions and implementation version recorded, such
+as the method of Freeman \cite{freeman2004calibration}. Missing independent
+constraints shall be reported as non-identifiability, not zero imbalance.
+
+\item \textbf{Faraday rotation handling}  
+Define $\Omega$ as the one-way Faraday rotation angle in radians and use
+\begin{equation}
+\mathbf R(\Omega)=
+\begin{bmatrix}
+\cos\Omega & \sin\Omega\\
+-\sin\Omega & \cos\Omega
+\end{bmatrix}.
+\label{eq:pol_faraday_matrix}
+\end{equation}
+For the monostatic, common-path convention adopted here, propagation acts
+on both sides of the true scattering matrix; a single left multiplication
+does not represent this two-way effect \cite{Moriyama2007Polarimetric}.
+
+Where instrument distortion has been independently removed, let
+$X$ denote the resulting matrix. For reciprocal targets and a locally
+constant $\Omega$, one explicit estimator under the convention above is
+\begin{equation}
+\begin{aligned}
+A&=X_{HH}+X_{VV},\qquad B=X_{HV}-X_{VH},\\
+\widehat\Omega&=\frac14\arg\left\langle(A+jB)(A-jB)^*\right\rangle.
+\end{aligned}
+\label{eq:pol_faraday_estimator}
+\end{equation}
+The estimator follows from $A=(S_{HH}+S_{VV})\cos(2\Omega)$ and
+$B=(S_{HH}+S_{VV})\sin(2\Omega)$. It is ambiguous modulo $90^{\circ}$;
+resolve its branch using independent ionospheric information or a justified
+angular bound. Mask low-signal regions, account for noise and residual
+instrument uncertainty, and document averaging support and angle uncertainty.
+It is not an estimator for simultaneously unknown instrument gains.
+An externally predicted angle may instead be used if its source, geometry,
+one-way convention and uncertainty are documented.
+
+Faraday rotation is negligible only when its contribution, including
+uncertainty, is below the allocated error budget of the assessed observable.
+For an ideal trihedral with instrument distortion removed,
+$X=\mathbf R(2\Omega)$ and the induced cross-pol/co-pol power ratio is
+\begin{equation}
+L_{\mathrm{FR}}=10\log_{10}\!\left[\tan^2(2\Omega)\right]\quad[\mathrm{dB}].
+\label{eq:pol_faraday_leakage}
+\end{equation}
+One-way angles of $0.1^{\circ}$, $0.5^{\circ}$ and $1^{\circ}$ give
+approximately $-49.1$, $-35.2$ and $-29.1$~dB, respectively. These are
+illustrative ideal-target calculations, not universal scene errors or
+acceptance thresholds. In particular, a sub-degree angle is not automatically
+negligible for stringent cross-polar leakage validation. State the applicable
+error allocation and the evidence supporting omission of a correction.
+
+If an explicit propagation correction is applied after instrument correction,
+use $\widehat S=\mathbf R(-\widehat\Omega)X\mathbf R(-\widehat\Omega)$
+and retain both corrected and uncorrected results. A rotation-robust gain
+estimator does not by itself remove Faraday rotation from the product.
+
+% \[
+% \mathbf{S}_{\mathrm{meas}} =
+% \mathbf{R}(\Omega)\,
+% \mathbf{D}_{\mathrm{RX}}\,
+% \mathbf{S}_{\mathrm{true}}\,
+% \mathbf{D}_{\mathrm{TX}}^{T}
+% \]
+\item \textbf{Distortion characterization}
+% The estimated parameters provide a characterization of the deviation
+% between measured and ideal scattering behavior.
+
+With the declared channel and one-way-angle conventions, use the forward model
+\begin{equation}
+\mathbf S_{\mathrm{meas}}=
+\mathbf D_{\mathrm{RX}}\,
+\mathbf R(\Omega)\,
+\mathbf S_{\mathrm{true}}\,
+\mathbf R(\Omega)\,
+\mathbf D_{\mathrm{TX}}^{\mathsf T}+\mathbf N.
+\label{eq:pol_two_way_distortion}
+\end{equation}
+Here $\mathbf N$ is the additive noise matrix, the diagonal entries of
+$\mathbf D_{\mathrm{RX}}$ and $\mathbf D_{\mathrm{TX}}$ are the complex
+channel gains, and their off-diagonal entries describe cross-talk in the
+same basis. The transpose is an ordinary transpose, not a Hermitian
+transpose. Record the normalisation of the common gain and the mapping of
+any mission-specific distortion model to this convention. Do not replace
+the two propagation matrices by an effective single rotation without
+deriving and documenting the applicable target-dependent transformation.
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+    \item TX and RX amplitude imbalance in dB and phase imbalance in degrees,
+    with uncertainty and any unresolved ambiguity
+    \item Cross-talk coefficients and their source or residual bounds
+    \item One-way Faraday angle and uncertainty where estimated, or a
+    documented bound supporting its treatment
+\end{itemize}
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Estimated channel imbalance parameters and their validity domain
+    \item Characterisation of cross-talk and polarimetric distortion
+    \item Reference, averaging, noise and estimator configuration records
+    \item Explicit declaration of whether Faraday rotation is neglected,
+    estimated, corrected, or accommodated only in gain estimation
+    \item Corrected/uncorrected results where applicable, and limitations
+    caused by missing references or non-identifiable parameters
+\end{itemize}
+
+
+\subsubsection{Polarimetric Validation}
+
+
+
+\subsubparagraph{Purpose}
+
+Assess the residual polarimetric distortion of the Level-1 product by
+comparing measured scattering responses with expected behavior of
+reference targets and physical constraints.
+
+Minimum harmonized validation metrics:
+\begin{itemize}
+    \item residual cross-talk levels,
+    \item residual co-polar amplitude imbalance,
+    \item residual co-polar phase bias,
+    \item optional reciprocity diagnostics for distributed scenes.
+\end{itemize}
+
+\subsubparagraph{Inputs}
+
+\begin{itemize}
+    \item Polarimetric SAR Level-1 product
+    \item Reference targets (trihedral corner reflectors)
+    \item Optional distributed homogeneous scenes
+\end{itemize}
+
+\subsubparagraph{Procedure}
+
+\begin{enumerate}
+
+\item Extract the scattering matrix at the target location:
+\[
+\mathbf{S}_{\mathrm{meas}} =
+\begin{bmatrix}
+S_{HH} & S_{HV} \\
+S_{VH} & S_{VV}
+\end{bmatrix}
+\]
+
+\item Compute polarimetric observables:
+
+\begin{itemize}
+    \item Co-polar amplitudes: $|S_{HH}|$, $|S_{VV}|$
+    \item Cross-polar amplitudes: $|S_{HV}|$, $|S_{VH}|$
+    \item Co-polar phase difference:
+    \[
+    \Delta \phi = \angle S_{HH} - \angle S_{VV}
+    \]
+\end{itemize}
+
+\item Compare with theoretical response of a trihedral reflector:
+\[
+\mathbf{S}_{\mathrm{trihedral}} =
+\begin{bmatrix}
+1 & 0 \\
+0 & 1
+\end{bmatrix}
+\]
+
+\item Evaluate residual distortions:
+
+\begin{itemize}
+    \item \textbf{Cross-talk assessment:}  
+    Evaluate residual leakage using cross-pol levels:
+    \[
+    |S_{HV}|, \quad |S_{VH}|
+    \]
+
+    \item \textbf{Channel imbalance:}  
+    Compare co-pol amplitudes:
+    \[
+    \frac{|S_{HH}|}{|S_{VV}|}
+    \]
+
+    \item \textbf{Phase bias:}  
+    Evaluate co-pol phase difference $\Delta \phi$
+\end{itemize}
+
+\item (Optional) Evaluate distributed-scene constraints:
+
+\begin{itemize}
+    \item Reciprocity condition: $HV \approx VH$
+    \item Cross-polar statistical symmetry
+\end{itemize}
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+    \item Co-polar ratio:
+    \[
+    \frac{|S_{HH}|}{|S_{VV}|}
+    \]
+    \item Cross-polarization ratios:
+    \[
+    \frac{|S_{HV}|}{|S_{HH}|}, \quad \frac{|S_{VH}|}{|S_{VV}|}
+    \]
+    \item Co-polar phase difference $\Delta \phi$
+\end{itemize}
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Residual channel imbalance
+    \item Residual cross-talk levels
+    \item Polarimetric phase bias
+    \item Assessment of polarimetric consistency
+\end{itemize}
+
+
+
+
+
+\subsection{Interferometric Calibration and Validation}
+
+\subsubsection{Interferometric Calibration}
+
+\subsubparagraph{Purpose}
+
+At Level-1, interferometric calibration is not defined in CANVAS as a
+standalone parameter-estimation step analogous to radiometric or geometric
+calibration. Instead, harmonization is achieved through the definition of a
+common set of interferometric quality indicators, standardized computation
+rules, and standardized reporting elements for validation-oriented
+assessment.
+
+\subsubsection{Interferometric Validation}
+
+\subsubparagraph{Purpose}Assess interferometric consistency of SAR measurements by analysing
+coherence, phase behaviour, and related observables derived from
+co-registered acquisitions or interferometric products.
+
+\vspace{1cm}
+
+Minimum harmonized interferometric indicators:
+\begin{itemize}
+    \item coherence magnitude and coherence statistics,
+    \item interferometric phase statistics,
+    \item spatial variability indicators,
+    \item where applicable, unwrapping diagnostics,
+    \item where applicable, offset and correlation-peak metrics.
+\end{itemize}
+
+\subsubparagraph{Inputs}
+
+\begin{itemize}
+    \item Co-registered SAR Level-1 products (SLC pairs)
+    \item Interferometric products (if available):
+    \begin{itemize}
+        \item Interferogram (RIFG)
+        \item Unwrapped interferogram (RUNW, GUNW)
+    \end{itemize}
+\end{itemize}
+
+Processing and reporting configuration:
+
+\begin{itemize}
+    \item coherence estimation window size,
+  \item spatial averaging method and kernel size,
+  \item product type used for the analysis (e.g. SLC pair, RIFG, RUNW, GUNW),
+  \item masks applied during the analysis,
+\end{itemize}
+
+
+\subsubparagraph{Procedure}
+
+Interferometric validation is performed through the computation and
+analysis of diagnostic observables:
+
+\begin{enumerate}
+
+\item \textbf{Interferogram formation (if required)}  
+
+Form the interferogram from co-registered complex images:
+\[
+I = u \cdot v^*
+\]
+
+\item \textbf{Coherence estimation}  
+
+Estimate interferometric coherence over a local window:
+
+\[
+\hat{\gamma} =
+\frac{\sum u_i v_i^*}
+{\sqrt{\sum |u_i|^2 \sum |v_i|^2}}
+\]
+
+\item \textbf{Spatial averaging}  
+
+Apply spatial averaging (e.g., boxcar filtering) to reduce noise
+and obtain locally stable estimates.
+
+\item \textbf{Statistical characterization}  
+
+Compute spatially resolved statistics:
+
+\begin{itemize}
+    \item Coherence maps
+    \item Block-wise coherence statistics
+    \item Range- and azimuth-dependent profiles
+\end{itemize}
+
+\item \textbf{Diagnostic analysis}  
+
+Analyze interferometric observables:
+
+\begin{itemize}
+    \item Coherence distribution
+    \item Interferometric phase behaviour
+    \item Spatial consistency of phase and amplitude
+    \item (If available) connected components of unwrapped phase
+    \item (If available) offset fields and correlation peak metrics
+\end{itemize}
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+    \item Coherence magnitude $|\hat{\gamma}|$
+    \item Coherence distribution (histograms)
+    \item Spatial coherence variability
+    \item (Optional) phase continuity indicators
+    \item (Optional) offset and correlation metrics
+\end{itemize}
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Coherence maps and statistical summaries
+    \item Diagnostic characterization of interferometric stability
+    \item Identification of decorrelation mechanisms and artefacts
+\end{itemize}
+
+
+
+\subsection{IRF-Based Quality Assessment}
+
+\subsubparagraph{Purpose}
+
+Quantify SAR image quality and system performance using point target
+analysis. IRF-based metrics provide a common measurement framework
+for evaluating radiometric, geometric, and processor-related quality
+parameters.
+
+Harmonized CANVAS convention: All IRF-based quality parameters shall be
+derived from a single standardized point-target analysis workflow, including
+chip extraction, oversampling method, peak localization, and definition of
+main-lobe and sidelobe support regions. The same workflow shall be reused
+consistently across radiometric, geometric, and IRF-related analyses.
+
+\subsubparagraph{Inputs}
+
+\begin{itemize}
+    \item SAR Level-1 product (SLC preferred)
+    \item Reference point targets (corner reflectors or transponders)
+    \item Target geodetic coordinates
+    \item Orbit data and optional DEM
+\end{itemize}
+
+\subsubparagraph{Procedure}
+
+For each reference target:
+
+\begin{enumerate}
+
+\item \textbf{Target localization}  
+
+Convert geodetic coordinates to SAR coordinates using inverse geocoding:
+\[
+(t_{\mathrm{rng,pred}},\, t_{\mathrm{az,pred}})
+\]
+
+\item \textbf{Chip extraction and oversampling}  
+
+Extract a chip (e.g., $128\times128$ pixels) and
+oversample via frequency-domain zero-padding to enable sub-pixel analysis.
+
+\item \textbf{Peak detection}  
+
+Identify the IRF peak location and refine its position in the original grid.
+
+\item \textbf{IRF extraction}  
+
+Extract 1D IRF cuts in range and azimuth directions through the peak.
+For general geometries, cuts may follow Doppler and slant-range directions.
+
+\item \textbf{Metric computation}  
+
+Compute IRF-based quality parameters:
+
+\begin{itemize}
+    \item Spatial resolution (IRW)
+    \item Peak-to-Sidelobe Ratio (PSLR)
+    \item Integrated Sidelobe Ratio (ISLR)
+\end{itemize}
+
+\end{enumerate}
+
+For PSLR and ISLR, the main-lobe and sidelobe support definitions shall be
+explicitly specified. CANVAS shall adopt one common support convention for
+operational reporting, and any alternative convention used for comparison
+purposes shall be declared separately. In the formulae below, $S$ denotes the
+oversampled complex IRF chip after background subtraction, $S_{\mathrm{Peak}}$
+denotes the samples inside the declared main-lobe support, and
+$S_{\mathrm{Side}}$ denotes the samples in the declared sidelobe support after
+excluding the main lobe and any masked artefacts. The integration symbols in
+ISLR represent discrete sums over the selected oversampled support regions.
+$\mathrm{spc}$ is the native pixel spacing in the direction of the IRF cut,
+$B$ is the processed bandwidth in the same direction, and $a_{\mathrm{win}}$ is
+the broadening factor of the applied weighting/window function.
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+
+\item \textbf{Spatial resolution}  
+
+Derived from the $-3$ dB width of the IRF main lobe:
+
+\[
+\delta_{\mathrm{meas}} =
+\Delta n_{-3\mathrm{dB}} \cdot \mathrm{spc}
+\]
+
+Comparison with theoretical resolution:
+
+\[
+\delta_{\mathrm{theo}} =
+0.886 \cdot \frac{c}{2B} \cdot a_{\mathrm{win}}
+\]
+
+\item \textbf{PSLR}  
+
+\[
+\mathrm{PSLR} =
+10 \log_{10}
+\left(
+\frac{\max(|S_{\mathrm{Side}}|^2)}
+     {\max(|S_{\mathrm{Peak}}|^2)}
+\right)
+\]
+
+\item \textbf{ISLR}  
+
+\[
+\mathrm{ISLR} =
+10 \log_{10}
+\left(
+\frac{\int_{\mathrm{Side}} |S|^2}
+     {\int_{\mathrm{Peak}} |S|^2}
+\right)
+\]
+
+\end{itemize}
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item IRF-derived quality metrics (resolution, PSLR, ISLR)
+    \item Diagnostic plots (IRF cuts, profiles)
+    \item Comparison of measured vs theoretical performance
+\end{itemize}
+
+Mandatory reporting elements:
+
+\begin{itemize}
+    \item chip size,
+    \item oversampling factor,
+    \item oversampling/interpolation method,
+    \item peak-estimation method,
+    \item support-region definition for IRW, PSLR, and ISLR.
+\end{itemize}
+
+\subsubparagraph{Remarks}
+
+IRF-based metrics are used across multiple calibration and validation
+categories:
+
+\begin{itemize}
+    \item Radiometric calibration (via RCS estimation)
+    \item Geometric calibration (via localization accuracy)
+    \item Processor validation (via resolution and sidelobe metrics)
+\end{itemize}
+
+These metrics do not constitute a standalone calibration procedure,
+but rather provide a unified measurement framework for SAR system
+performance assessment.
+
+
 
 
 \subsection{Doppler Calibration}
 
+\subsubparagraph{Purpose}
+
+Assess and, where the calibration context allows it, estimate biases in the
+predicted Doppler centroid caused by orbit, attitude, antenna pointing,
+electronic mis-pointing, and range-dependent antenna-pattern effects. For
+CANVAS product-level validation, the procedure reports residual Doppler
+consistency; it does not modify the delivered Level-1 product unless the
+mission processor owner explicitly uses the result as a calibration update.
+
+\subsubparagraph{Inputs}
+
 \begin{itemize}
-\item \textbf{Purpose:} To remove biases caused by incorrect antenna pointing knowledge, e.g., caused by incorrect O\&A data used in the DC prediction and variations in the antenna pattern along range
-\item \textbf{Procedures:} Orbit and attitude assessment of the apriori Doppler Centroid Anomaly (DCA) over land, correct for geometric biases, estimate LUTs for electronic biases
-\item \textbf{Metrics:} Stability of LUTs, standard deviations over land with uniform backscatter (e.g., rainforest)
+    \item SAR Level-1 SLC product or another product retaining Doppler-relevant image information
+    \item Product Doppler annotations, orbit state vectors, attitude data, timing information, and antenna pattern or electronic pointing model
+    \item Land areas with stable, homogeneous backscatter, preferably rainforest or equivalent low-current reference scenes
+    \item Masks for water, topography, layover/shadow, radio-frequency interference, and anomalous acquisitions
+    \item Configuration for range blocks, azimuth blocks, burst/subswath selection, and outlier rejection
 \end{itemize}
 
-\subsection{Interferometric Calibration}
+\subsubparagraph{Procedure}
+
+\begin{enumerate}
+    \item Estimate the image Doppler centroid $f_{\mathrm{dc,img}}$ in each selected block using a declared spectral or phase-based estimator.
+    \item Compute the predicted Doppler centroid $f_{\mathrm{dc,pred}}$ from orbit, attitude, timing, antenna geometry, and the annotated processor model.
+    \item Form the Doppler centroid anomaly
+    \[
+    \Delta f_{\mathrm{DCA}} = f_{\mathrm{dc,img}} - f_{\mathrm{dc,pred}} .
+    \]
+    \item Remove or model geometric biases caused by terrain, squint geometry, burst steering, and known annotation conventions.
+    \item Fit residual components as a function of range, azimuth time, beam, burst, and polarisation to separate attitude/pointing terms from electronic or antenna-pattern look-up-table terms.
+    \item Aggregate results over multiple acquisitions to derive stability statistics and to identify temporal drifts or step changes.
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
 \begin{itemize}
-\item \textbf{Purpose:} To ensure coherence and phase consistency.
-\item \textbf{Procedures:} CR-based coherence analysis, atmospheric corrections.
-\item \textbf{Metrics:} Coherence, baseline error, deformation sensitivity.
+    \item Mean and standard deviation of $\Delta f_{\mathrm{DCA}}$ over selected homogeneous land areas
+    \item Range-dependent and azimuth-dependent Doppler residual profiles
+    \item Estimated orbit/attitude or pointing-related Doppler bias
+    \item Estimated electronic-bias or antenna-pattern LUT residual
+    \item Temporal stability of Doppler residuals by beam, burst, swath, and polarisation
 \end{itemize}
 
+\subsubparagraph{Output}
 
-\subsection{IRF and Image Quality Analysis}
 \begin{itemize}
-\item \textbf{Purpose:} To quantify image resolution and quality.
-\item \textbf{Procedures:} Point Target Response (PTR) analysis.
-\item \textbf{Metrics:} PSLR, ISLR, spatial resolution (range/azimuth).
+    \item Doppler residual maps and profiles with selection masks
+    \item Fitted Doppler bias components and associated uncertainty
+    \item Stability time series for monitoring and processor-calibration support
+    \item Complete declaration of estimator, block size, masks, orbit/attitude source, and antenna model
 \end{itemize}
-
-
-\section{Gap Analysis and Inconsistencies}
-\begin{itemize}
-\item Missing uncertainty documentation across missions.
-\item Inconsistent procedures between CEOS DB, EDAP+, and Sentinel-1 MPC.
-\end{itemize}
-
 
 
 \section{Harmonized Cal/Val Procedures for Level-2 Products}
@@ -162,19 +1666,137 @@ This document builds on the gap analysis and recommendations made in TN1. It aim
 \subsection{Land Related Products}
 
 \subsubsection{Wet Snow Products}
-The Copernicus HR-WSI wet snow product hinges on a few parameters/thresholds that can determine the performance of the product, in addition to the quality of the auxilary products such as digital terrain models and land masks. The most crucial parameters are:
-\begin{enumerate}
-\item Selection of spatial product resolution- spatial averaging yields less speckle noise.
-\item masked themes- current algorithm applies a static terrain mask to remove terrain below e.g. 600 m.a.s.l. to remove ambiguous signals from e.g forests.
-\item The reference backscatter dataset (number of scenes averaged, strategy for mean value calculation)
-\item The wet snow detection threshold  (small increments in threshold value may affect the sensitivity significantly)
-\item Spatial filters for despeckle 
-\end{enumerate}
+\subsubparagraph{Purpose}
+The HR-WSI SWS product is documented in the ATBD \cite{HRWSI_SNOW_ATBD_2025}.
+The SWS product hinges on a few parameters/thresholds that can determine the performance of the product, in addition to the quality of the auxilary products such as digital terrain models and land masks. The most crucial parameters are:
+\begin{itemize}
+    \item Selection of spatial product resolution- spatial averaging yields less speckle noise.
+    \item Masked themes: Current algorithm applies a static terrain mask to remove terrain below (e.g. 600 m.a.s.l. in Scandinavia) to remove ambiguous signals from e.g forests, lakes/rivers, urban areas and farmland.
+    \item The reference backscatter dataset (number of scenes averaged, strategy for mean value calculation)
+    \item The wet snow detection threshold  (small increments in threshold value may affect the sensitivity significantly) 
+\end{itemize}
 
-Based on all these parameters, the service provider should in principle have done a systematic study to understand error propagation. In our view, this has not been carried out to our knowledge, but there are certain studies that could be mentioned. For example, Nagler2016 studied incidence angle effects balancing co- and cross-pol differences in the thresholding.
+\subsubparagraph{Procedure}
+The detection of wet snow use the radar backscatter for VV and VH polarization and depends on the ratios with the respective reference images $R_{vv}$ and $R_{vh}$ where:
+\[
+R_{vv} = \frac{\sigma^{0}_{vv}}{\sigma^{0}_{ref,vv}}   
+\]
+
+\[
+R_{vh} = \frac{\sigma^{0}_{vh}}{\sigma^{0}_{ref,vh}}   
+\]
+
+The combined ratio $R_c$ 
+\[
+R_C = W R_{vh}+(1-W) R_{vv}  
+\]
+where W is a function used to weight VV and VH depending on incidence angle
+\[ 
+W(\theta)= 
+\begin{cases} 
+1, & \theta <20^\circ, \ 
+\\
+
+\frac{45^\circ-\theta}{25^\circ},&  20^\circ <\theta <45^\circ, \ 
+
+\\
+0.5 & \theta >45^\circ. 
+\end{cases} \]
+is subsequently used for the wet snow detection:
+$R_C < THR=-2.5$  indicate wet snow.
+and
+$R_C >=THR=-2.5$  indicate snow free, patchy snow or dry snow.
+
+
+\subsubparagraph{Input}
+
+\begin{itemize}
+    \item Geocoded backscatter VV\&VH(60 m)
+    \item Water, forrest,urban area mask
+    \item Mountain-mask
+    \item Reference data (historic snow free/dry snow) based on time-series
+\end{itemize}
+
+\subsubparagraph{Metrics}
+Based on all these parameters, the service provider should in principle have done a systematic study to understand the propagation of errors. In our view, this has not been carried out to our knowledge, but there are certain studies that could be mentioned. For example \cite{Nagler2016} studied incidence angle effects balancing co- and cross-pol differences in the thresholding, as the contrast for cross-pol is better than co-pol for small incidence angles, but deteriorates at high incidence angles since the cross-pol backscatter is near the noise floor.
+
+
+\subsubparagraph{Output}
+The output is a wet snow map for each S2-tiles that interferes with the mountain mask (Alps, Pyrinees, Iceland, Scandinavia, Turkye) at 60m resolution. A quality control layer is also provided. 
 
 \subsubsection{Soil moisture}
-We will here review the cal-val procedures for the Copernicus Soil surface wetness product. The structure of the retrieval method and many of the parameters involved are fairly similar to the wet snow retrieval. 
+\subsubparagraph{Purpose}
+The ATBD for the Copernicus Global Land Operations Lot 1 \cite{CGLOPS1_SSM_ATBD_2018} was issued in 2018 and pertains to measuring surface soil moisture at 1 km resolution using Sentinel-1 IW mode. 
+
+\subsubparagraph{Procedure}
+The method normalizes the backscatter $\sigma^{0}$ to a reference incidence angle $\theta$ (typically $40^\circ$, the centre of the SAR swath), yielding $\sigma_{40^\circ}$:
+
+
+
+\[
+\sigma_{40^\circ} = \sigma^{0} + \beta\,(\theta - 40^\circ)
+\]
+
+
+
+The normalized backscatter is then scaled between the historically driest 
+$\sigma_{40}^{\text{dry}}$ and wettest $\sigma_{40}^{\text{wet}}$ reference values for the pixel to obtain a relative soil moisture estimate:
+
+
+
+\[
+\text{SSM} = 
+\frac{\sigma_{40} - \sigma_{40}^{\text{dry}}}
+     {\sigma_{40}^{\text{wet}} - \sigma_{40}^{\text{dry}}}
+\]
+
+
+
+
+The reference data are based on historical archives generated over several years, finding minima and maxima for each grid cell at 1km resolution. The reference values are calculated from 10\% and 90\% percentiles based on the time series to avoid outliers.
+The ATBD specifically identifies the following situations as ill-posed and leading to error flagging: extreme drought, frozen soil, snow cover and floodings, i.e. situations where the SSM-value is smaller than 0\% or higher than 100\%. Changes in land cover can potentially also be a challenge, but are deemed small on a 1 km scale.
+
+The consortium behind the service has performed an error propagation analysis to estimate the noise in the soil moisture estimate $\Delta$SSM that takes into account the uncertainty in the backscatter of L1 S1 (~0.2dB at 1km), the noise of the slope parameter $\Delta\beta$, the error of the dry reference and as the error of the wet reference. In each case the consortium use a value of 10\% of the respective $S_{40}$ value (sensitivity).
+\[
+\Delta \text{SSM} = (\frac{\Delta\sigma-40}{S_{40}})^2+
+(\frac{(\Theta-40)\Delta\beta}{S_{40}})^2+
+(\frac{(SSM-1)\Delta\sigma^0_{dry(40)}}{S_{40}})^2+
+(\frac{SSM \Delta\sigma^0_{wet(40)}}{S_{40}})^2
+\]
+where the normalized sensitivity is
+\[
+S_{40} = \sigma^0_{wet(40)}-\sigma^0_{dry(40)}
+\]
+The maximum error in dry or wet conditions (at minimum and maximum SSM) is estimated to:
+\[
+\Delta \text{SSM}_{max} = (\frac{0.2}{S_{40}})^2+
+(\frac{\beta}{S_{40}})^2+0.01
+\]
+
+\subsubparagraph{Pre-processing}
+
+\begin{itemize}
+    \item Geocoding to 10\,m, averaging to 500\,m, then aggregating to 1\,km.
+\end{itemize}
+
+\subsubparagraph{Input}
+
+\begin{itemize}
+    \item Geocoded backscatter (1km)
+    \item Water mask
+    \item Sensitivity mask
+    \item Vegetation correction (intrinsic to the algorithm), though seasonal changes such as farmland remain challenging
+    \item Geocoding accuracy depends on the DEM
+    \item Sub-swath intra-calibration issues (scalloping) not accounted for
+    \item RFI
+\end{itemize}
+
+
+\subsubparagraph{Metrics:} Surface soil moisture products are validated against the International Soil Moisture Network (ISMN) in \cite{CGLOPS1_SSM_QAR_2024}. The network provides in situ data from soil moisture sensors across the world. The sensors are mainly TRM’s, but these should also regularly be validated using the gravimetric method and regarded as an FRM. The network is very dense in parts of the world, but not everywhere (e.g. in arctic regions), so there are questions about the spatial representativeness.
+
+\subsubparagraph{Output:} The output of the harmonized validation procedure used for SSM1km is aggregated validations (RMSE, bias, correlation) for a large number of in situ soil moisture stations. The SSM1km product was evaluated for 2015–2023 using European ISMN stations, with emphasis on 2023. Average performance was moderate, with a network‑weighted Pearson rho of 0.39 and RMSD of 0.08 m³/m³. Higher scores occurred mainly in cropland and grassland networks, while dense vegetation, wetlands, and cold regions showed weaker correlations due to complex Sentinel‑1 scattering and scale mismatches between point measurements and 1 km retrievals.
+
+
 
 \subsection{Ocean Related Products}
 \label{subsec: OP}
@@ -182,67 +1804,436 @@ We will here review the cal-val procedures for the Copernicus Soil surface wetne
 \subsubsection{Wind}
 \label{subsubsec: wind}
 
-After radiometric calibration of pixel-based $\sigma_{0}$, two different (ocean) target calibration methods, i.e., the Numerical Weather Prediction Ocean Calibration (NOC) \cite{VerspeekTGRS2012} and the High-Order Calibration (HOC) \cite{LiAMT2023}, are applied to $\sigma_{0}$ values averaged on the output grid of wind retrievals, i.e., on a Wind Vector Cell (WVC). Both procedures are synthetically described in \cite{TN1CANVAS2026}. For further details, the reader can refer to the referenced papers. \\
-The aim of NOC and HOC is to estimate the calibration coefficients as a function of incidence angle. Hereafter, the implementation steps are described. In particular, for NOC:\\
+\paragraph{Calibration}
+\label{par: Cal}
+
+\subparagraph{Numerical Weather Prediction Ocean Calibration (NOC) of SAR $\sigma_{0}$}
+\label{subpar: NOC}
+
+\subsubparagraph{Purpose} The aim of the Numerical Weather Prediction Ocean Calibration (NOC) \cite{VerspeekTGRS2012} is to provide an additional calibration step to the SAR $\sigma_{0}$ values that are used to retrieve the wind vector. Note that these values are generally averaged on a grid of few kilometres ($\approx$1-2x1-2 km$^{2}$).
+
+\subsubparagraph{Inputs} 
 \begin{itemize}
-    \item WVC-mean $\sigma_{0}$ values ($\sigma_{0}^{W}$) are collocated with forecast winds from the European Centre for Medium-Range Weather Forecasts (ECMWF). A large amount of collocations (in the order of 10$^{7}$) is recommended to ensure that the wind direction distribution is as uniform as possible and that the wind speed range is properly sampled. In \cite{VerspeekTGRS2012}, the authors apply NOC to the Advanced Scatterometer (ASCAT)-A onboard the Metop satellite operated by the European Agency for the Exploitation of Meteorological Satellites (EUMETSAT). They use a couple of weeks of acquisitions to fulfill the distribution requirements. Considering that SAR acquisition phase is limited to 30-40\% of the orbit time, this period could be extended to one or two months; 
-    \item Collocations are binned with respect to (w.r.t.) incidence angle, wind direction and wind speed. Bin sizes of 1$^{o}$ for $\theta$, 1$^{o}$ for wind direction and 0.1 ms$^{-1}$ for wind speed are recommended;
-    \item ECMWF winds are interpolated bi-linearly in space and linearly in time at each WVC centroid;
-    \item Simulated $\sigma_{0}^{W}$ values are computed for each polarization channel using a Geophysical Model Function (GMF), as written in Equation \ref{eq: s0sim}
+    \item SAR $\sigma_{0}$ values used to retrieve the wind vector field
+    \item Collocated wind vector from NWP models
+\end{itemize} 
+
+\subsubparagraph{Procedure}
+\begin{itemize}
+    \item Set up a number of NWP winds/SAR $\sigma_{0}$ collocations in the order of 10$^{7}$, to ensure that wind direction is sampled in the most uniform way and that wind speed range is adequately represented. For SAR, this could reasonably correspond to 1-2 months of acquisitions;
+    \item Bin collocations according to incidence angle, wind direction and speed, with bin sizes of 1$^{o}$,  1$^{o}$ and  1 ms$^{-1}$, respectively;
+    \item Compute the expected (simulated) $\sigma_{0}$ values using the appropriate GMF 
     \begin{equation}
-        \sigma_{0}^{W,sim} = GMF(\vec{u}^{ECMWF}, \theta, f_{c}, pol)
+        \sigma_{0}^{W,sim} = GMF(\vec{u}^{NWP}, \theta, f_{c}, pol)
         \label{eq: s0sim}
     \end{equation}
-    where $\vec{u}^{ECMWF}$ is the auxiliary ECMWF wind vector, and $\theta$, $f_{c}$, and $pol$ are, respectively, the SAR incidence angle, carrier frequency of the transmitted signal and polarization channel;
-    \item The final calibration coefficient profile is obtained by first weight-averaging the differences between measured and simulated $\sigma_{0}^{W}$ values in wind direction, and then in speed, as written in Equation \ref{eq: calcoeff}
+    where $\vec{u}^{NWP}$ is the NWP wind vector, and $\theta$, $f_{c}$, and $pol$ are the SAR incidence angle, carrier frequency of the transmitted signal and polarization channel, respectively. For example, for a C-band SAR like Sentinel-1, the user is recommended to refer to the CMOD7 GMF described in \cite{StoffelenJSTARS2017}, where the analytical formulation and the coefficients are available;
+    \item The final calibration coefficient profile is obtained by first weight-averaging the ratios of simulated and measured $\sigma_{0}^{W}$ values in wind direction, and then in speed, as written in Equation \ref{eq: calcoeff}
     \begin{equation}
-        \alpha(\theta) = \left < \left < \left < \sigma_{0}^{W,sim,ijk}(\theta)-\sigma_{0}^{W,m,ij}(\theta) \right >_{k} \right >_{j} \right >_{i}
+        \alpha(\theta) = \left < \left < \left < \frac{\sigma_{0}^{W,sim,ijk}(\theta)}{\sigma_{0}^{W,m,ij}(\theta)} \right >_{k} \right >_{j} \right >_{i}
         \label{eq: calcoeff}
     \end{equation}
-    where $\alpha$ stands for the calibration correction factor, $k$ is the index of occurrences in the $\left \{ i,j \right \}$ bin and $j$ and $i$ stand for wind direction and speed indices, respectively. Finally, the operator $<>$ stands for the average and all values are intended to be logarithmic (dB). 
-    \item The corrected $\sigma_{0}^{W}$ values are given by Equation \ref{eq: s0c}
-    \begin{equation}
-        \sigma_{0}^{W,c}(\theta) = \alpha(\theta)+\sigma_{0}^{W,m}(\theta)
-        \label{eq: s0c}
-    \end{equation}
+    where $\alpha$ stands for the calibration correction factor, $k$ is the index of occurrences in the $\left \{ i,j \right \}$ bin and $j$ and $i$ stand for wind direction and speed indices, respectively, and the operator $<>$ stands for the ensemble average.
 \end{itemize}
+The above procedure should be iterated until $\alpha(\theta)$ is close to 1, as written in Eq. \ref{eq: Delta alpha th}.
 
-HOC aims to remove residual, non-linear calibration issues \cite{LiAMT2023}. It is based on the Cumulative Distribution Function (CDF) matching technique. It can be applied to the same dataset used for NOC. The calibration steps are as follows:
+
+\begin{equation}
+    \Delta_{\alpha} = \left | \frac{\sigma_{0}^{W,sim}}{\sigma_{0}^{W,c}}-1 \right | \leq \Delta_{\alpha}^{th}
+    \label{eq: Delta alpha th}
+\end{equation}
+
+Then, the corrected $\sigma_{0}^{W}$ values are given by Equation \ref{eq: s0c}
+\begin{equation}
+    \sigma_{0}^{W,c}(\theta) = \alpha(\theta)\sigma_{0}^{W,m}(\theta)
+    \label{eq: s0c}
+\end{equation}
+which in the logarithmic space writes    
+\begin{equation}
+    \sigma_{0,dB}^{W,c}(\theta) = \alpha_{dB}(\theta)+\sigma_{0,dB}^{W,m}(\theta)
+    \label{eq: s0cdB}
+\end{equation}
+
+\subsubparagraph{Metrics}
+
+\begin{equation}
+    \Delta_{\alpha} = \left | \frac{\sigma_{0}^{W,sim}}{\sigma_{0}^{W,c}}-1 \right |
+    \label{eq: Delta alpha}
+\end{equation}
+
+\subsubparagraph{Outputs}
 \begin{itemize}
-    \item Data are binned with $\theta$. The suggested bin size is 1$^{o}$, identical to NOC calibration;
-    \item $\sigma_{0}^{W,sim}(\theta)$ and $\sigma_{0}^{W,m}(\theta)$ are binned in logarithmic scale. The recommended bin size is 0.1 dB, in the range -50 dB to 0 dB;
-    \item CDFs of $\sigma_{0}^{W,sim}$ and $\sigma_{0}^{W,m}$ are built. $CDF(\sigma_{0}^{W,sim}(\theta))$ is considered as a reference;
-    \item Said $x$ and $\tilde{x}$ the uncalibrated and calibrated $\sigma_{0}^{W}$ values, respectively, the calibration factor to be applied to $x$ is given by Equation \ref{eq: HOC calfac}
-    \begin{equation}
-        \Delta = CDF_{sim}(x)-CDF_{m}(x)
-        \label{eq: HOC calfac}
-    \end{equation}
-    so that the final calibration value is given by \ref{eq: HOC cal}
-    \begin{equation}
-        \tilde{x} = x+\Delta
-        \label{eq: HOC cal}
-    \end{equation}
+    \item Calibration coefficients: $\alpha(\theta)$ (equivalently $\alpha_{dB}(\theta)$)
+    \item Calibration residuals: $\Delta_{\alpha}$
 \end{itemize}
 
-SAR-derived wind products are recommended to be validated against buoy wind measurements and scatterometer-derived winds. Both wind sources are assessed as class-B Fiducial Reference Measurements (FRM) in \cite{TN4CANVAS2026}. It is recommended that three independent wind data sources are considered for Triple Collocation (TC) analysis \cite{StoffelenJGRO1998}, namely \{SAR, scatterometer, NWP\}, \{buoy, SAR, scatterometer\} and \{buoy, SAR, NWP\}. The details on how to implement TC can be found in \cite{TN1CANVAS2026}. Note that collocations between SAR and scatterometers strictly depend on the Local Time Ascending Node (LTAN). For example, Sentinel-1, whose LTAN is around 6 PM, provides a huge amount of collocations with the sun-synchronous scatterometer platforms of the Chinese Haiyang 2 family (LTAN approximately the same), while only poleward collocations are available with the European ASCAT (LTAN 9:30 AM) and the Indian Oceansat (LTAN 00:00) scatterometer families. \\
-TC analysis needs a reliable estimate of the representativeness error $r^{2}$. We recommended the user to apply the spatial variance analysis \cite{VogelzangJGRO2015}. Spatial variance is more suitable than spectral analysis since SAR acquisitions are limited in length (images are typically of few hundred km).
+% \subparagraph{Higher-Order Calibration (HOC) of SAR $\sigma_{0}$}
+% \label{subpar: HOC}
+
+% \subsubparagraph{Purpose} The aim of the Higher-Order Calibration (HOC) \cite{LiAMT2023} is to provide an additional calibration step to the SAR $\sigma_{0}$ values that are used to retrieve the wind vector. It can be used alone or in combination with the NOC, which is described in section \ref{subpar: NOC}.
+
+% \subsubparagraph{Inputs} 
+% \begin{itemize}
+%     \item SAR $\sigma_{0}$ values used to retrieve the wind vector field
+%     \item Collocated wind vector from NWP models
+% \end{itemize} 
+
+% \subsubparagraph{Procedure:} 
+% HOC aims to remove residual, non-linear calibration issues \cite{LiAMT2023}. It is based on the Cumulative Distribution Function (CDF) matching technique. It can be applied to the same dataset used for NOC. The calibration steps follow:
+% \begin{itemize}
+%     \item Set up a number of NWP winds/SAR $\sigma_{0}$ collocations in the order of 10$^{7}$, to ensure that wind direction is sampled in the most uniform way and that wind speed range is adequately represented. For SAR, this could reasonably correspond to 1-2 months of acquisitions;
+%     \item Bin collocations according to incidence angle, wind direction and speed, with bin sizes of 1$^{o}$,  1$^{o}$ and  1 ms$^{-1}$, respectively;
+%     \item Compute the expected (simulated) $\sigma_{0}$ values using the appropriate GMF (Eq. \ref{eq: s0sim});
+%     \item $\sigma_{0}^{W,sim}(\theta)$ and $\sigma_{0}^{W,m}(\theta)$ (measured values) are binned in logarithmic scale with a bin size equal to 0.1 dB, in the range -50 dB to 0 dB;
+%     \item CDFs of $\sigma_{0}^{W,sim}$ and $\sigma_{0}^{W,m}$ are built.
+%     \item Said $x_{\theta,\sigma_{0}}$ and $\tilde{x}_{\theta,\sigma_{0}}$ the uncalibrated and calibrated $\sigma_{0}^{W}$ values for the given $\theta$ and $\sigma_{0}$ bin, respectively, the calibration factor to be applied to $x$ is given by Equation \ref{eq: HOC calfac}
+%     \begin{equation}
+%         \Delta_{\theta,\sigma_{0}} = x_{\theta,\sigma_{0}}-CDF_{sim}^{-1}(CDF_{m}(x_{\theta,\sigma_{0}}))
+%         \label{eq: HOC calfac}
+%     \end{equation}
+% \end{itemize}
+
+% \subsubparagraph{Outputs}
+% \begin{itemize}
+%     \item 2-D lookup table of calibration coefficients: $\Delta_{\theta,\sigma_{0}}$
+% \end{itemize}
+
+
+\paragraph{Validation}
+\label{par: Val}
+
+\subparagraph{Spatial Variance}
+\label{subsubsec: SV}
+
+Spatial Variance is a method used to estimate the representativeness error ($r^{2}$), which is a key component for Triple Collocation (TC). The procedure described in this section aims to estimate the spatial variance for a given geophysical parameter. Let $s_{1}$ and $s_{2}$ be two different sources characterized by different spatial resolutions, where $V_{s_{1}}(n)$ and $V_{s_{2}}(n)$ represent the spatial variances of the two sources for the spatial lag $n$. Given $n_{max}$ the maximum lag, the representativeness error of $s_{1}$ (the coarsest system) compared to $s_{2}$ can be estimated with the following formula:
+\begin{equation}
+    r^{2} = \sum_{n=0}^{n_{max}}V_{s_{2}}(n)-V_{s_{1}}(n)
+    \label{eq: r2 est sv}
+\end{equation}
+
+Note that, letting $\tilde{n}<n_{max}$ be the spatial lag threshold above which both systems capture the same signal variability, the residual contribution vanishes: 
+\begin{equation}
+    V_{s_{2}}(n)-V_{s_{1}}(n) \xrightarrow{} 0 \ \forall n>\tilde{n}
+\end{equation}
+
+\subsubparagraph{Purpose} This method \cite{VogelzangJGRO2015} computes wind variances as a function of scale. Unlike the spectral integration method, it operates in the spatial domain rather than the frequency domain. This method is more tolerant to missing samples and it provides a more intuitive interpretation. The representativeness error is simply given by the difference between the system 2 (e.g. satellite) spatial variance and that of system 3 (e.g. model). This value depends on the scale chosen. Spatial variances increase monotonically with scale and their difference also usually increases up to a certain scale.\\
+
+\subsubparagraph{Inputs} 
+\begin{itemize}
+    \item Wind vector samples
+\end{itemize}
+
+\subsubparagraph{Procedure}
+\begin{itemize}
+    \item Estimate the first-order moments for both wind components:
+
+\begin{equation}
+    M_{w,i}(n) = \frac{1}{n+1}\sum_{j=0}^{n}w_{i+j}
+    \label{eq: sv first-moments}
+\end{equation}
+    where $w$ stands for wind component, $n$ is the lag size and $i$ is an ancillary index used to identify the starting element.
+    \item Estimate the second-order moments
+    \begin{equation}
+        M_{ww,i}(n) = \frac{1}{n+1}\sum_{j=0}^{n}w^{2}_{i+j}
+        \label{eq: sv second-moments}
+    \end{equation}
+    Note that the pedix $w$ stand for first-order moment while $ww$ stands for second-order.
+    \item Estimate the spatial variance:
+    \begin{equation}
+        V_{w,i}(n) = <M_{ww,i}(n)-M_{w,i}^{2}(n)>
+    \label{eq: spvar}
+    \end{equation}
+    where the notation $<>$ stand for ``expected value''
+    \item Average $V_{w,i}$ to reduce the uncertainty:
+    \begin{equation}
+        V_{w}(n) = \frac{1}{M}\sum_{i=0}^{M}V_{w,i}(n)
+        \label{eq: ave sv}
+    \end{equation}
+    where $M=N-n$
+    \end{itemize}
+    \subsubparagraph{Outputs}
+    \begin{itemize}
+        \item $V_{u,v}(n    )$
+    \end{itemize}
+\subparagraph{Triple Collocation (TC) of SAR-derived wind vector}
+\label{subpar: TC Cal}
+
+\subsubparagraph{Purpose} TC was conceived by \cite{StoffelenJGRO1998} as a tool for intercalibration and individual error assessment of three different collocated sea-surface wind datasets. TC is rather generic and can be applied to any geophysical variable and data product, provided that errors are additive, linear calibration is sufficient, the measurement errors are uncorrelated to each other, and the measurement errors are constant over the range of measured values.
+SAR-derived wind products are recommended to be validated against buoy wind measurements, scatterometer-derived winds and NWP winds. Note that collocations between SAR and scatterometers strictly depend on the Local Time Ascending Node (LTAN). For example, Sentinel-1, whose LTAN is around 6 PM, provides a huge amount of collocations with the sun-synchronous scatterometer platforms of the Chinese Haiyang 2 family (LTAN approximately the same), while only poleward collocations are available with the European ASCAT (LTAN 9:30 AM) and the Indian Oceansat (LTAN 00:00) scatterometer families. \\
+TC analysis needs a reliable estimate of the representativeness error $r^{2}$. The reader can refer to Section \ref{subsubsec: SV} on how to estimate $r^{2}$.
+
+\subsubparagraph{Inputs}
+One or more wind triplets from the following sources, including SAR-derived winds:
+\begin{itemize}
+    \item SAR-derived wind vector;
+    \item Scatterometer-derived wind vector;
+    \item Buoy wind vector;
+    \item NWP wind vector;
+\end{itemize}
+
+When available, the user is recommended to prefer buoy and scatterometer measurements to NWP winds, due to their higher spatial resolution.
+
+\subsubparagraph{Procedure}
+Given three measurement systems, i=1, 2, 3, that, for example, represent in-situ, satellite, and model estimates, respectively, the measurements and measurement errors are approximated by the following linear expression \cite{VogelzangJGRO2021, VogelzangRS2022}: 
+    \begin{equation}
+        s_{i} = a_{i}(t+\delta_{i})+b_{i}
+        \label{eq: lin}
+    \end{equation}
+where $t$ is the common quantity, i.e., the true value of the parameter under study at the scales commonly resolved by all three data sources, $a_{i}$ and $b_{i}$ stand for the scaling and offset (bias) calibration coefficients, respectively, and $\delta_{i}$ for the random measurement error. $s$ can represent either the zonal ($u$) or the meridional ($v$) wind component. Then:
+\begin{enumerate}
+    \item Collocate wind triplets in space and time. The temporal constraint should be less than 30 min, while the spatial one should be within 25 km in nominal wind regimes;
+    \item Set the calibration reference data source (e.g., $i=1$), i.e. $a_{1} = 1$ and $b_{1} = 0$ (i.e. in-situ);
+    \item Estimate the variance common to these smaller scales, $r^{2}=<\delta_{1}\delta_{2}>$ (representativeness error). 
+    The user can refer to Section \ref{subsubsec: SV} to compute $r^{2}$, ensuring that $s_{1}$, $s_{2}$ and $s_{3}$ represent the higher, intermediate and coarser resolution system, respectively (e.g., buoys, satellite and NWP model);
+    \item At this point, the calibration coefficients are computed in the next steps in an iterative way, until they satisfy a chosen convergence threshold.
+    \item Calibrate the original measurements $s^{uncal}_{i}$ with the new calibration coefficients:
+    \begin{equation}
+        s_{i} = (s^{uncal}_{i}-b_{i})/a_{i} \quad \ \forall i \in \left\{ 1,2,3 \right\}
+    \end{equation}
+    Note that this is an inverse calibration. Also, at the first iteration the scaling coefficients are equal to one and the bias coefficients are equal to zero.
+    \item Apply the 4-$\sigma$ test to exclude any possible outliers.
+    \item Estimate the first- and second-order moments and the covariances using the calibrated measurements for every combination of $i,j=1,2,3$:
+    \begin{align}
+        M_{i} &= <s_{i}> \label{eq:first_moment} \\
+        M_{ij} &= <s_{i}s_{j}> \label{eq:second_moment} \\
+        C_{ij} &= M_{ij}-M_{i}M_{j} \label{eq:cov}
+    \end{align}
+    \item Estimate the true common variance $T$
+    \begin{equation}
+        T=\frac{C_{12}C_{13}}{C_{23}}-r^{2}
+        \label{eq: true variance}
+    \end{equation}
+    \item Estimate the calibration coefficients:
+    \begin{equation}
+        a_{2} = \frac{C_{23}}{C_{13}}; b_{2}=M_{2}-a_{2}M_{1}
+        \label{eq: a2}
+    \end{equation}
+    \begin{equation}
+        a_{3} = \frac{C_{13}}{T}; b_{3}=M_{3}-a_{3}M_{1}
+        \label{eq: a3}
+    \end{equation}
+    \item Check the convergence of $a_{2,3}$ and $b_{2,3}$:
+    \begin{itemize}
+        \item $\left | a_{i}^{k}-a_{i}^{k-1} \right | \leq 10^{-6} \ \forall i \in \left \{ 2,3 \right \}$
+        \item $\left | b_{i}^{k}-b_{i}^{k-1} \right | \leq 10^{-6} \ \forall i \in \left \{ 2,3 \right \}$ \\
+        where $k$ stands for the iteration index
+    \end{itemize}
+    \item Iterate until convergence
+    \item Estimate the measurement error variaces of the three sources:
+    \begin{align}
+        \epsilon_{1}^{2} &= \frac{C_{11}}{a_{1}^{2}}-T-r^{2}
+        \label{eq:err_var_1} \\
+        \epsilon_{2}^{2} &= \frac{C_{22}}{a_{2}^{2}}-T-r^{2}
+        \label{eq:err_var_2} \\
+        \epsilon_{3}^{2} &= \frac{C_{33}}{a_{3}^{2}}-T
+        \label{eq:err_var_3}
+    \end{align}
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+    \begin{itemize}
+        \item $\left | a_{i}^{k}-a_{i}^{k-1} \right | \ \forall i \in \left \{ 2,3 \right \}$
+        \item $\left | b_{i}^{k}-b_{i}^{k-1} \right | \ \forall i \in \left \{ 2,3 \right \}$
+        where $k$ stands for the iteration index
+    \end{itemize}
+\subsubparagraph{Outputs}
+\begin{itemize}
+    \item Calibration coefficients: $a_{i}, b_{i} \ \forall i \in {1,2,3}$ 
+    \item Measurement error variances: $\epsilon^{2}_{i} \ \forall i \in {1,2,3}$
+\end{itemize}
+
+The error variances in \crefrange{eq:err_var_1}{eq:err_var_3} are provided at the scale of the intermediate resolution system (e.g., satellite). However, they can also be computed at the scale of the coarser resolution system (e.g., NWP model), using this simple transformation:
+\begin{align}
+    \epsilon_{\text{NWP},1}^{2} &= \epsilon_{\text{SAT},1}^{2}+r^{2}
+    \label{eq:err_var_1_nwp} \\
+    \epsilon_{\text{NWP},2}^{2} &= \epsilon_{\text{SAT},2}^{2}+r^{2}
+    \label{eq:err_var_2_nwp} \\
+    \epsilon_{\text{NWP},3}^{2} &= \epsilon_{\text{SAT},3}^{2}
+    \label{eq:err_var_3_nwp}
+\end{align}
+where the labels SAT and NWP indicate the intermediate and coarser resolution systems, respectively.
+
+\subparagraph{One-to-one validation}
+\label{sec: O2O valid}
+
+In case of TC failure, due, for example, to the lack of sufficient triplets, a one-to-one validation of SAR-derived winds against another reference wind source can be assessed. This may happen, for example, if the LTAN of the SAR is far from any other scatterometer platform and the area is not sampled by buoys. In that case, the user can validate the retrievals against NWP model winds.
+
+\subsubparagraph{Purpose} Assess the retrieval performance of SAR retrieval against a reference validation source.
+
+\subsubparagraph{Input}
+\begin{itemize}
+    \item SAR-derived winds
+    \item NWP model winds or any other available validation wind source
+\end{itemize}
+
+\subsubparagraph{Procedure}
+\begin{itemize}
+    \item Collocate the two wind sources in space and time. A spatial constraint within 25 km and a temporal one within 30 minutes are recommended. In case of model winds, it is recommended to collect hourly forecasts if available; otherwise interpolate model winds bi-linearly in space and time to the SAR wind vector cell and acquisition time;
+    \item Compute wind direction differences ($\Delta\phi$), ensuring the resulting angular differences are mapped within the $[ -180^{\circ}, 180^{\circ} ]$ interval:
+    \begin{equation}
+    \begin{split}
+        & \Delta\phi_{raw} = \phi_{SAR}-\phi_{VS} \\
+        & \Delta\phi = \Delta\phi_{raw}-360^{\circ} \quad \text{if } \Delta\phi_{raw} > 180^{\circ} \\
+        & \Delta\phi = \Delta\phi_{raw}+360^{\circ} \quad \text{if } \Delta\phi_{raw} < -180^{\circ}
+    \end{split}
+    \label{eq: Delta phi}
+    \end{equation}
+    \item Compute bias for speed, direction and wind components
+    \item Compute RMSD for speed, direction and wind components
+    \item Compute vector RMSD (vRMSD)
+\end{itemize}
+
+\subsubparagraph{Metrics}
+\begin{itemize}
+    \item $b_{w} = <w_{SAR}-w_{VS}>$
+    \item $RMSD_{w}=\sqrt{<(w_{SAR}-w_{VS})^{2}>}$
+    \item $b_{\phi}=<\mathbf{mod}(\phi_{SAR}-\phi_{VS}, 360)>$
+    \item $RMSD_{\phi}=\sqrt{<\mathbf{mod}(\phi_{SAR}-\phi_{AS},360)>}$
+    \item $vRMDS=\sqrt{<(u_{SAR}-u_{VS})^{2}+(v_{SAR}-v_{VS})^{2}>}$
+\end{itemize}
+where $<>$ stands for the ``expected value'' operator, $\mathbf{mod}$ for ``$modulus$'' and $VS$ for ``validation source''. Formulas with the pedix $w$ apply to both wind components ($u,v$) and speed ($U$). Those with $\phi$ apply to wind direction.
+
+\subsubparagraph{Output}
+\begin{itemize}
+    \item Bias for each wind component, speed and direction: $b_{u}$, $b_{v}$, $b_{U}$, $b_{\phi}$
+    \item RMSD for each wind component, speed and direction: $RMSD_{u}$, $RMSD_{v}$, $RMSD_{U}$, $RMSD_{\phi}$
+    \item $vRMDS$
+\end{itemize}
+
+\subparagraph{Spectral Analysis}
+\label{subsubsec: SA}
+
+\subsubparagraph{Purpose}
+The spectral analysis is a validation tool used to assess the spatial scales resolved by the retrievals \cite{VogelzangJGRO2011}.
+
+\subsubparagraph{Inputs}
+\begin{itemize}
+    \item $M$ sets of $N$ wind component samples each, denoted $w_{ij} \ i=1,\ldots,M \ j=1,\ldots,N$
+\end{itemize}
+\subsubparagraph{Procedure}
+\begin{itemize}
+    \item Check the presence of missing values in each set, having care to remove the sets with missing values or fill in with an interpolation procedure
+    \item Compute the power spectral density (PSD):
+    \begin{equation}
+    \psi^{i}_{w,j} = \psi^{i}_{w,k_{j}} = \left\{
+    \begin{aligned}
+        & \frac{\Delta}{N} \left | \hat{w}(k_{j})\right |^{2} & j=0 \ or \ j=\frac{N}{2} \\
+        & \frac{\Delta}{N} \left[ \left | \hat{w}(k_{j}) \right |^{2} + \left | \hat{w}(k_{-j})\right |^{2} \right] & j=1,\ldots\frac{N}{2}-1 \\
+        & & i = 1,\ldots,M
+    \end{aligned}
+    \right.
+    \label{eq: spec dens}
+    \end{equation}
+    with $\hat{w}$ the FFT of the wind component $w$, $\Delta$ the spacing and $k_{j}$ the wavenumber.
+    \item Average the PSD from each set:
+    \begin{equation}
+        \Psi_{w,j} = \frac{1}{M}\sum_{i=1}^{M} \psi^{i}_{w,j}
+    \label{eq: ave spec dens}
+    \end{equation}
+    The units are expressed in m$^{3}$s$^{-2}$
+\end{itemize}
+\subsubparagraph{Metrics}
+In accordance with GUM Type A evaluation principles for spectral estimators, the standard uncertainty $u(\Psi_{w,j})$ of the averaged PSD is driven by the number of independent scenes $M$. Assuming a $\chi^2$ distribution with $2M$ degrees of freedom for each spectral bin $j$, the relative standard uncertainty is quantified as:
+\begin{equation}
+    \frac{u(\Psi_{w,j})}{\Psi_{w,j}} = \frac{1}{\sqrt{M}}
+    \label{eq: PSD_uncertainty}
+\end{equation}
+
+\subsubparagraph{Outputs}
+\begin{itemize}
+    \item PSD for each wind component: $\Psi_{u,j},\Psi_{v,j}$
+    \item Associated standard uncertainty profiles derived from Equation \ref{eq: PSD_uncertainty}.
+\end{itemize}
+
 
 \subsubsection{Significant Wave Height}
 \label{subsubsec: SWH}
 
-SWH is a spectral-derived parameter; therefore, an absolute $\sigma_{0}$ calibration is not strictly necessary to retrieve this parameter. In light of that, no additional calibration procedure is recommended for it. \\
-Concerning the validation, similar recommendations to wind retrieval apply. In particular, it is recommended that SWH retrievals be validated against buoy measurements and altimeter-derived SWH. As shown in \cite{TN4CANVAS2026}, both sources are assessed as class-B FRMs. It is advised that several source triplets are considered, namely \{SAR, altimeter, model\}, \{buoy, SAR, altimeter\} and \{buoy, SAR, model\}. Users need accurate estimates of $r^{2}$ also in the case of SWH. $r^{2}$ can be assessed using the spatial variances methodology \cite{VogelzangJGRO2015,TN1CANVAS2026}.
+SWH is a spectral-derived parameter; therefore, an absolute $\sigma_{0}$ calibration is not strictly necessary to retrieve this parameter. In light of that, no additional calibration procedure is recommended for the SAR measurements used to retrieve SWH. Instead, an intercalibration among different SWH sources can be useful for comparison and validation purposes. This can be achieved with TC.
 
+\paragraph{Validation}
+\label{par: SWH Val}
+
+\subparagraph{Triple Collocation}
+\label{subpar: TC SWH}
+
+\subsubparagraph{Purpose} Intercalibration of SAR-derived SWH with other sources, such as buoy, altimeters and NWP models, and estimate their measurement error variances.
+
+\subsubparagraph{Inputs}
+\begin{itemize}
+    \item SAR-derived SWH;
+    \item Altimeter-derived SWH;
+    \item SWH buoy measurements;
+    \item SWH from NWP model;
+\end{itemize}
+
+\subsubparagraph{Procedure}
+\begin{itemize}
+    \item Go through the procedural steps described in Section \ref{subpar: TC Cal}. For step 3, when computing \(r^{2}\) for SWH, ensure that \(s_{1}\) represents the wave NWP model and \(s_{2}\) represents the intermediate resolution source used in the triplet.
+\end{itemize}
+
+\subsubparagraph{Metrics}
+    \begin{itemize}
+        \item Measurement error variances: $\epsilon^{2}_{i}, \forall i \in {1,\ldots,3}$
+    \end{itemize}
+
+\subsubparagraph{Outputs}
+\begin{itemize}
+    \item Calibration coefficients: $a_{i}, b_{i} \ \forall i \in {1,\ldots,3}$ 
+    \item Measurement error variances: $\epsilon^{2}_{i} \ \forall i \in {1,\ldots,3}$
+\end{itemize}
+
+
+\subparagraph{One-to-one validation}
+\label{sec: O2O valid}
+
+In case of TC failure, due, for example, to the lack of sufficient triplets, a one-to-one validation of SAR-derived SWH against another reference source can be assessed. This may happen, for example, if the LTAN of the SAR is far from any other altimeter platform and the area is not sampled by buoys. In that case, the user can validate the retrievals against wave model SWH.
+
+\subsubparagraph{Purpose} Assess the retrieval performance of SAR retrievals against a reference validation source.
+
+\subsubparagraph{Input}
+\begin{itemize}
+    \item SAR-derived SWH
+    \item Wave model SWH or any other available validation source
+\end{itemize}
+
+\subsubparagraph{Procedure}
+\begin{itemize}
+    \item Collocate the two SWH sources in space and time. Spatial and temporal constraints of 25 km and 30 minutes are recommended. In case of model SWH, it is recommended to collect hourly forecasts if available; otherwise interpolate wave model SWH bi-linearly in space and time to the SAR retrieval cell and acquisition time;
+    \item Compute bias
+    \item Compute RMSD
+\end{itemize}
+
+\subsubparagraph{Metrics}
+\begin{itemize}
+    \item $b = <SWH_{SAR}-SWH_{VS}>$
+    \item $RMSD=\sqrt{<(SWH_{SAR}-SWH_{VS})^{2}>}$
+\end{itemize}
+where $<>$ stands for the ``expected value'' operator and $VS$ for ``validation source''.
+
+\subsubparagraph{Output}
+\begin{itemize}
+    \item Bias: $b$
+    \item $RMDS$
+\end{itemize}
+
+\newpage
+\glsaddall
 \section{Glossary}
+
+\printglossary[title={}]
+
 
 \newpage
 % Main appendix heading (unnumbered)
-\section*{Appendix}
+%\section*{Appendix}
 \addcontentsline{toc}{section}{Appendix}
 
 \bibliographystyle{apalike}
 \bibliography{TN2references}
 % First appendix section (A. Signature)
+
+\newpage
 \section{Signature}
 
 \input{signature}
