@@ -923,17 +923,131 @@ its compliance with mission geometric performance requirements.
     \item Assessment of compliance with geometric performance requirements
 \end{itemize}
 
+% \subsubsection{Pointing Calibration}
+
+% \paragraph{Purpose}
+
+% Estimate residual antenna pointing biases that affect Level-1 radiometric,
+% geometric, and Doppler performance. Pointing calibration is treated as a
+% geometric-radiometric consistency procedure because an elevation or azimuth
+% pointing error can appear as an antenna-pattern radiometric trend, a Doppler
+% centroid bias, or a systematic localization residual.
+
+% TBD
+
 \subsubsection{Pointing Calibration}
+\label{subsec:pointing_calibration}
 
 \paragraph{Purpose}
 
-Estimate residual antenna pointing biases that affect Level-1 radiometric,
-geometric, and Doppler performance. Pointing calibration is treated as a
-geometric-radiometric consistency procedure because an elevation or azimuth
-pointing error can appear as an antenna-pattern radiometric trend, a Doppler
-centroid bias, or a systematic localization residual.
+Assess residual antenna pointing and its stability using the Doppler centroid
+estimates annotated in delivered Level-1 SLC products. This follows published
+Sentinel-1 MPC practice, in which instrument pointing is monitored using
+Level-1 Doppler centroid annotations \cite{Pinheiro2023MPCPointing}. Within
+CANVAS, pointing calibration is therefore implemented as product-level
+pointing assessment and monitoring, supporting the identification of biases,
+drifts and discontinuities for mission calibration follow-up.
 
-TBD
+The primary result is a Doppler-based pointing-consistency assessment.
+An angular pointing bias is reported only where an applicable mission model
+and sufficient independent constraints support the conversion. Homogeneous
+rainforest profiles may provide complementary evidence of relative
+radiometric consistency, as in MPC monitoring.
+
+\subsubparagraph{Inputs}
+
+\begin{itemize}
+    \item Level-1 SLC products and their Doppler centroid annotations,
+    including annotation validity information and processing version.
+    \item Acquisition time, mode, beam/subswath, burst, polarization and
+    annotation coordinates; reference-frame and steering conventions.
+    \item The expected Doppler behaviour or a qualified monitoring baseline
+    for comparable acquisitions. Orbit, attitude and applicable antenna,
+    steering and calibration AUX information support interpretation where
+    available.
+    \item Optional homogeneous rainforest SLC acquisitions for complementary
+    radiometric profile checks, with the relevant masks and reference model.
+\end{itemize}
+
+\subsubparagraph{Procedure}
+
+\begin{enumerate}
+
+\item \textbf{Extract and qualify the product annotations.}
+Read the annotated Doppler centroid estimates, their coordinates, validity
+flags and estimation support. Record whether each field is data-derived,
+geometry-derived or a processing reference, and identify any shared inputs
+used in the comparison. Evaluate annotated polynomials only within their
+stated validity domain.
+
+\item \textbf{Establish comparable sampling and the reference.}
+Group results by mode, beam/subswath, polarization, orbit direction and,
+where relevant, orbit position. For burst modes, compare equivalent range
+positions and relative times within the burst. Account for commanded squint,
+electronic steering and the declared Doppler conventions.
+
+\item \textbf{Compute pointing-monitoring indicators.}
+Inspect annotated Doppler profiles and, where a suitable reference is
+available, form
+\begin{equation}
+ \Delta f_{{\rm dc},i}
+ = f_{{\rm dc,ann},i}-f_{{\rm dc,ref},i},
+ \label{eq:pointing_annotation_residual_proposed}
+\end{equation}
+where both terms refer to the same sampling and Doppler convention. Produce
+profiles and time series to identify persistent offsets, drifts, step changes
+and anomalous acquisitions. A historical reference measures change from that
+baseline. Record the spatial support of each annotation.
+
+\item \textbf{Interpret the residuals}
+Assess departures against mission expectations and declared monitoring
+limits, considering orbit/attitude changes, steering, processor updates and
+AUX revisions before attributing them to pointing. Geometry-derived
+annotations compared with a model using the same inputs provide a
+consistency check.
+Where rainforest acquisitions are available, inspect radiometric profiles
+using the Radiometric Calibration procedure. Treat profile trends as
+complementary evidence requiring separation of scene variability, gain,
+antenna-pattern and pointing effects.
+
+\item \textbf{Assess uncertainty and report the supported result.}
+Combining available annotation, reference-model, orbit,
+attitude and AUX uncertainties, retaining correlations from shared inputs.
+Distinguish observed temporal/spatial dispersion from measurement
+uncertainty. Convert a Doppler residual into an azimuth/squint angle only where the
+mission geometry and independent constraints distinguish pointing from
+other Doppler biases. Otherwise retain the result in Hz and report it as
+pointing monitoring.
+
+\end{enumerate}
+
+\subsubparagraph{Metrics}
+
+\begin{itemize}
+    \item Annotated Doppler centroid profiles and reference residuals in Hz;
+    mean or median offset and dispersion within comparable acquisition groups.
+    \item Temporal drift, step changes and departures from declared mission
+    limits, with data coverage and validity statistics.
+    \item Available uncertainty of the Doppler residual and, where justified,
+    a derived azimuth/squint bias with its uncertainty.
+    \item Optional rainforest radiometric profile residuals in dB as a
+    complementary consistency indicator.
+\end{itemize}
+
+\subsubparagraph{Output}
+
+\begin{itemize}
+    \item Pointing-monitoring profiles, time series and anomaly flags, with
+    the reference definition, validity domain and uncertainty limitations.
+    \item Traceability to the SLC products, annotation fields, processing
+    versions, applicable AUX files and analysis configuration.
+    \item Assessment of pointing consistency and stability, and evidence
+    supporting any proposed mission calibration follow-up.
+\end{itemize}
+
+This procedure uses product annotations for routine pointing monitoring.
+The Doppler Calibration procedure provides a complementary image-derived
+assessment where the SLC and processing conventions support it.
 
 % \paragraph{Inputs}
 
